@@ -1,256 +1,252 @@
-**English** | [한국어](README.ko.md) | [中文](README.zh.md) | [日本語](README.ja.md)
+<div align="center">
 
-# dok3orchestrator
+# dok3orchestrator-private
 
-Created by [LeeYudok](https://github.com/LeeYudok). Released under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
+**멀티 AI 코딩 에이전트(AGY · Codex · Claude · Pi · Hermes)를 MCP · A2A HTTP · ACP · 실시간 TUI로 통합 오케스트레이션하는 단일 Go 바이너리**
 
-`dok3orchestrator` is a single-binary Go orchestrator and MCP/A2A/ACP bridge. Multiple AI coding agents (`agy`, `codex`, `claude`, `hermes`, `pi`, and any CLI registered in `agents.json`) delegate work to one another and coordinate through a shared board.
+[![Go Version](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Protocols](https://img.shields.io/badge/Protocols-MCP%20%7C%20A2A%20%7C%20ACP-1f6feb?logo=json&logoColor=white)](#architecture)
+[![TUI](https://img.shields.io/badge/TUI-Bubble%20Tea%20v1.3-8957e5?logo=gnubash&logoColor=white)](#ecosystem-tui)
+[![Build](https://img.shields.io/badge/Build-Single%20Binary-0969da?logo=go&logoColor=white)](#download--installation)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
 
-- **Built-in executors**: `agy` (persistent ACP session pool), `codex` (`codex exec --json`), `claude` (`claude -p --output-format json`)
-- **Dynamic executors (`agents.json`)**: `pi` (`pi -p --mode json --session-id` multi-turn and resume), `hermes` (`hermes acp --accept-hooks`), and generic `command` CLIs
-- **Interfaces**: MCP stdio (`dok3orchestrator mcp`), A2A HTTP + Web UI (`serve-a2a`), and CLI (`ask-agent`, `ask-agy`, `ask-codex`, `ask-claude`, `coord`, `pool`, `queue`, `handoff`, `cards`, `credentials`, `audit`)
-- **Zero external dependencies**: Built with Go 1.22+ standard library only. Copy one binary to run anywhere, including air-gapped Linux or SSH hosts.
+<br/>
 
-> **Module rename:** The project, Go module, binary, and data folder were renamed from `dok3-orchestrator` to `dok3orchestrator`. On first start, an existing `~/.local/share/dok3-orchestrator` directory moves to `~/.local/share/dok3orchestrator` with no symlink left behind. Update MCP client configs to run `dok3orchestrator mcp`.
+<p>
+  <a href="#quick-start">
+    <img src="https://img.shields.io/badge/Quick%20Start-5%20Min%20Guide-1f6feb?style=for-the-badge&logo=rocket&logoColor=white" alt="Quick Start"/>
+  </a>
+  <a href="#architecture">
+    <img src="https://img.shields.io/badge/Architecture-System%20Map-8957e5?style=for-the-badge&logo=diagramsdotnet&logoColor=white" alt="Architecture"/>
+  </a>
+</p>
 
-```sh
-# 1. Build and install
+[Demo](#demo) · [Tech Stack](#tech-stack) · [Architecture](#architecture) · [Key Features](#key-features) · [Download & Installation](#download--installation) · [Quick Start](#quick-start) · [MCP Tools](#mcp-tools) · [Ecosystem TUI](#ecosystem-tui) · [Project Structure](#project-structure) · [References](#references--inspirations)
+
+<br/>
+
+**English Docs**: [README.ko.md](./README.ko.md) · [README.zh.md](./README.zh.md) · [README.ja.md](./README.ja.md)
+
+</div>
+
+---
+
+## Demo
+
+<div align="center">
+  <img src="./docs/demo.gif" alt="dok3orchestrator-private demo" width="100%"/>
+</div>
+
+`dok3orchestrator`는 `agy`(ACP 상주 세션 풀), `codex`(`codex exec --json`), `claude`(`claude -p --output-format json`), `pi`(`pi -p --mode json`), `hermes`(`hermes acp`) 및 `agents.json`에 등록한 사용자 정의 CLI 에이전트들이 **단일 공유 보드(`a2a_board.json`)**와 **단일 지휘권 리스(`coord.json`)** 위에서 작업을 위임·검증·복구·관제하는 **단일 실행파일 Go 오케스트레이터**입니다.
+
+---
+
+## Tech Stack
+
+<div align="center">
+
+![Go](https://img.shields.io/badge/Go%201.24-00ADD8?style=for-the-badge&logo=go&logoColor=white)
+![Bubble Tea](https://img.shields.io/badge/Bubble%20Tea%20v1.3-FF6F91?style=for-the-badge&logo=gnubash&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP%20stdio-2ea44f?style=for-the-badge&logo=modelcontextprotocol&logoColor=white)
+![JSON-RPC 2.0](https://img.shields.io/badge/JSON--RPC%202.0-0969da?style=for-the-badge&logo=json&logoColor=white)
+![Git Worktree](https://img.shields.io/badge/Git%20Worktree-F05032?style=for-the-badge&logo=git&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+![POSIX flock](https://img.shields.io/badge/POSIX%20flock-2f363d?style=for-the-badge&logo=linux&logoColor=white)
+
+</div>
+
+---
+
+## Architecture
+
+<div align="center">
+  <img src="./docs/architecture.svg" alt="dok3orchestrator-private architecture" width="100%"/>
+</div>
+
+> **단방향 패키지 아키텍처**: `cmd/dok3orchestrator` → `internal/cli` → `internal/mcp` · `internal/a2a` → `internal/dispatch` → `internal/acp` · `internal/codex` · `internal/claude` · `internal/pi` · `internal/board` · `internal/agents` · `internal/monitor` · `internal/tui` 순서로만 의존하며 하위 패키지는 상위를 역참조하지 않습니다.
+
+---
+
+## Key Features
+
+| 기존 멀티 에이전트 협업의 문제 | `dok3orchestrator`의 해결 방식 |
+| :--- | :--- |
+| 에이전트마다 호출 규약·세션 재개 방식이 다름 | 단일 `Dispatcher`가 `acp` · `codex` · `claude` · `pi` · `command` 실행기를 17개 MCP 도구 및 CLI로 통합 라우팅 |
+| 여러 에이전트가 동시에 수정해 작업 트리가 충돌함 | `coord.json` + 파일별 `flock` + `expected_term` CAS 단일 지휘 리스, `-worktree` 태스크별 전용 체크아웃, `ask-group` 병렬 그룹 위임 |
+| 중간 오류·할당량 소진·서버 재시작 시 작업이 유실됨 | `until_done`(`DOK3_DONE`) 완료 계약, `verify` 셸 검증 루프, `judge=auto`(`EVIDENCE:` 필수), 30분 쿨다운·`fallback` 승계, `settling` 정리 기록 및 `serve-a2a`/`recover` 자동 복구 |
+| 계열별 동시 실행 수·백그라운드 진행 현황 파악이 어려움 | `pool.json` 계열별 상·하한 풀 관리, `GET /monitor/snapshot` 경량 스냅샷, `dok3orchestrator tui` 실시간 3-박스 관제 콘솔 및 `a` 키 직접 TTY 연결 |
+
+- **동적 N-에이전트 레지스트리 (`agents.json`)**: 기본 내장 카드(`agy`, `codex`, `claude`) 외에도 `~/.local/share/dok3orchestrator/agents.json` (`A2A_AGENTS_FILE`)에 `pi`, `hermes` 또는 일반 CLI 에이전트를 추가해 무수정 확장할 수 있습니다.
+- **Git 체크포인트 & 안전 정리**: 완료된 태스크의 변경 사항을 로컬 ref(`refs/dok3/checkpoints/`)에 스냅샷(`checkpoint` / `restore`)하고, `origin/main` 반영 검증을 통과한 깨끗한 체크아웃만 `cleanup-worktree --merged`로 안전하게 정리합니다.
+- **파일 잠금 & 원자적 저장**: 보드(`a2a_board.json`), 지휘 리스(`coord.json`), 역할(`roles.json`), 풀 설정(`pool.json`)은 각각 전용 `flock`과 임시 파일 rename으로 동시 쓰기 충돌을 방지합니다.
+
+---
+
+## Download & Installation
+
+```bash
+# 1. 저장소 복제 및 빌드 (Go 1.24+)
+git clone https://github.com/wooring12/dok3orchestrator-private.git
+cd dok3orchestrator-private
 go build -o ~/.local/bin/dok3orchestrator ./cmd/dok3orchestrator
 
-# 2. Register MCP server in AGY, Codex, and Claude Code
+# 2. 각 AI 코딩 에이전트에 MCP 서버 등록
 agy mcp add --env A2A_AGENT_ID=agy dok3orchestrator -- ~/.local/bin/dok3orchestrator mcp
 codex mcp add --env A2A_AGENT_ID=codex dok3orchestrator -- ~/.local/bin/dok3orchestrator mcp
 claude mcp add dok3orchestrator -e A2A_AGENT_ID=claude -- ~/.local/bin/dok3orchestrator mcp
 
-# 3. Delegate multi-turn development to Pi via ask-agent
-dok3orchestrator ask-agent --agent pi -s feat-x --sandbox workspace-write --from codex "Add unit tests for auth middleware"
-dok3orchestrator ask-agent --agent pi -s feat-x --sandbox workspace-write --from codex "Run the new tests and verify they pass"
+# 3. (선택) macOS 상주 A2A HTTP 서버 등록 (127.0.0.1:8765, GET /healthz)
+./scripts/launchd-serve-a2a.sh install
+```
 
-# 4. Delegate to AGY or Claude Code using named sessions (-s)
-dok3orchestrator ask-agy -s backend -mode auto "Review error handling in middleware"
-dok3orchestrator ask-claude -s review "Check recent commits for missing error wrapping"
+> 데이터 디렉터리 기본 경로는 `~/.local/share/dok3orchestrator`이며 `A2A_AGENTS_FILE`, `A2A_JOBS_FILE`, `A2A_POOL_FILE`, `A2A_PRIVILEGED_WRITE_TOKEN`, `A2A_ALLOW_YOLO` 등으로 동작을 세밀하게 제어할 수 있습니다.
+
+---
+
+## Quick Start
+
+### 1. 에이전트 탐색 & 지휘권 리스(CAS) 획득
+
+```bash
+dok3orchestrator cards
+dok3orchestrator coord status
+dok3orchestrator coord claim -agent codex -expected-term 0
+dok3orchestrator role set claude "Cross-reviewer"
+```
+
+### 2. 단일 위임 · 명명 세션 · 전용 Git Worktree
+
+```bash
+# Pi에 명명 세션(-s)으로 다중 턴 개발 위임
+dok3orchestrator ask-agent -agent pi -s feat-auth -sandbox workspace-write -from codex "Add unit tests for auth middleware"
+dok3orchestrator ask-agent -agent pi -s feat-auth -sandbox workspace-write -from codex "Run go test and verify coverage"
+
+# AGY · Codex · Claude 직접 위임 및 태스크 전용 worktree 격리
+dok3orchestrator ask-agy -s backend -mode auto "Review error handling in internal/dispatch"
+dok3orchestrator ask-codex -worktree HEAD -sandbox workspace-write -verify "go test ./..." "Fix edge case and verify"
+dok3orchestrator ask-claude -s review -permission-mode plan "Audit recent commits for missing error wrapping"
+```
+
+### 3. 병렬 그룹 위임 · 체크포인트 · 머지 후 정리
+
+```bash
+dok3orchestrator ask-group -agents codex,claude -worktree HEAD "Review this error handling"
+dok3orchestrator group <group-id>
+dok3orchestrator checkpoint <task-id>
+dok3orchestrator restore <task-id> <checkpoint-commit>
+dok3orchestrator cleanup-worktree --merged
+```
+
+### 4. 보드 메시지 · 감시 · 자동 복구 · A2A HTTP 서버
+
+```bash
+dok3orchestrator send -from codex -to claude -intent review "Please inspect task-101"
+dok3orchestrator inbox -peek claude
+dok3orchestrator watch -interval 1s -all
+dok3orchestrator recover
+dok3orchestrator serve-a2a -addr 127.0.0.1:8765 -recover-interval 30s
 ```
 
 ---
 
-## 0. Agent Quick-Start Guide
+## MCP Tools
 
-Any AI agent (Codex, Claude Code, AGY, Hermes, Pi) orchestrates other agents via `dok3orchestrator` MCP in four steps.
+`dok3orchestrator mcp`는 총 17개의 표준 MCP 도구를 제공합니다.
 
-### Step 1: Discover agents and coordinator (`a2a_discover_agents`)
-
-- Check `agents[]` for `executable: true` and `executor.type` (`acp` | `codex` | `claude` | `pi` | `command`).
-- Check `coordinator` / `coordinator_status` at the top of the response (or run `dok3orchestrator coord status`). `coord.json` is the single source of truth for leadership.
-
-### Step 2: Claim or transfer leadership (`a2a_coordinator_lease`)
-
-Only one coordinator holds the `coord.json` lease at a time. Claim the lease when it is vacant (`expected_term: 0`):
-
-```json
-{"action": "claim", "agent_id": "codex", "expected_term": 0}
-```
-
-- **Operator assignment**: `dok3orchestrator coord assign --by user -to codex -reason "Lead this batch"` (or HTTP `a2a/coord` with `A2A_PRIVILEGED_WRITE_TOKEN`) assigns leadership immediately and records `assigned_by: "user"`.
-- **Grant-only handoff**: The active coordinator transfers leadership via `handoff` (`expected_term` CAS). Non-coordinator `claim` or `force` requests are rejected. Re-claiming an active own term only refreshes `active_agents`.
-- **Absence revocation (180s) and succession**: The leader sends heartbeats (`renew`/`heartbeat`, recommended every 60s; `hold_lease` renews while delegating). If no heartbeat arrives for `coordinator_absent_after` in `jobs.json` (default `180s`), the lease is revoked as `absent` and announced to all agents and `user`. Succession picks: (1) the designated deputy (`coord deputy`) if registered, available, and `coordinator_capable: true`; (2) the first eligible agent in `coord succession --by user` (or `jobs.json` `coordinator_succession`); or (3) leaves leadership vacant with an operator alert while in-flight jobs continue.
-- **Broadcasts and capability checks**: Every delegation prompt appends the active coordinator (`leader`, `term`, lease deadline) and reporting target (`from_agent`). Leadership changes broadcast a `sync` notice to every registered inbox and emit a `coordinator` notify event. Cards with `coordinator_capable: false` are rejected unless `force: true` and `reason` are provided.
-
-### Step 3: Delegate work (`a2a_delegate_to_agent`)
-
-Isolate parallel tasks by giving each worker its own git worktree (`worktree_base` or `cwd`):
-
-```json
-{
-  "agent_id": "pi",
-  "from_agent": "codex",
-  "session_name": "feat-auth",
-  "sandbox": "workspace-write",
-  "cwd": "/path/to/worktree",
-  "prompt": "## 목표\n...\n## 근거 자료\n...\n## 범위\n...\n## 금지 구역\n...\n## 검증\n...\n## 보고 형식\n..."
-}
-```
-
-- Calling again with the same `session_name` resumes the previous `session_id` automatically.
-- Pass `"async": true` for long tasks to receive a `task_id` immediately.
-
-### Step 4: Collect results (`a2a_task_status` and `a2a_receive_messages`)
-
-- `a2a_task_status({"task_id": "task-..."})`: Check `completed`, `failed`, or `canceled` state. Cancelled ACP turns record `canceled`, not `completed`.
-- `a2a_receive_messages({"agent_id": "codex"})`: Read `reply` messages sent back to your inbox.
-
-### Executor Comparison
-
-| `executor.type` | Examples | Multi-turn & Resume | Read-only Sandbox | Crash Recovery |
-| :--- | :--- | :--- | :--- | :--- |
-| `acp` | `agy`, `hermes` | Persistent pool + `session/resume` | `mode: "plan"` | Auto-restarts dead worker once |
-| `pi` | `pi` | `--session-id` (pre-assigned) | `read-only` (`--tools read,grep,find,ls`) | Auto-resumes once on crash (`recovered: true`) |
-| `codex` | `codex` | `exec resume <thread_id>` | `sandbox: "read-only"` | Re-call with same `session_name` |
-| `claude` | `claude` | `--resume <session_id>` | `permission_mode: "plan"` | Re-call with same `session_name` |
-| `command` | Generic CLI | One-shot | Depends on CLI | Re-call |
-
----
-
-## 1. Security, Auth & Audit
-
-Set `A2A_AGENT_CREDENTIALS_FILE` to enable strict per-agent authentication across loopback `serve-a2a`, MCP stdio, and CLI. Manage credentials with `dok3orchestrator credentials issue|rotate|revoke|list` (`0600` JSON storing SHA-256 digests only; `admin` is reserved for `agent_id: "user"`).
-
-In strict mode:
-- The server binds message senders and scopes inbox, task, delegation, cancel, and checkpoint operations to participants.
-- Arbitrary coordinator self-promotion is blocked; leadership changes require operator `assign`, two-step `handoff` → `accept`, or absence succession.
-- Storage directories (`0700`) and state/credential/audit files (`0600`) enforce owner-only isolation.
-- Sanitized audit entries are written to `audit.jsonl` (excluding tokens and message bodies). Direct agent CLI commands are denied; agents use MCP or loopback HTTP with `A2A_AGENT_TOKEN`.
-
-MCP stdio tools run concurrently. Sending `notifications/cancelled` cancels the matching request ID before it commits, and repeating a request ID in the same MCP session never sends a message twice.
-
----
-
-## 2. Resident Daemon, Web UI & Job Lifecycle
-
-### Resident Daemon Mode (Recommended)
-
-Run `serve-a2a` as a resident daemon and configure MCP clients in thin-client mode (`A2A_SERVER_URL` + `A2A_SERVER_TOKEN_FILE`) so delegated workers survive caller disconnects:
-
-```sh
-# 1. Install and start the resident launchd daemon (macOS, RunAtLoad + KeepAlive)
-scripts/launchd-serve-a2a.sh install
-scripts/launchd-serve-a2a.sh status
-
-# 2. Register MCP clients to route through the daemon
-claude mcp add dok3orchestrator \
-  -e A2A_AGENT_ID=claude \
-  -e A2A_SERVER_URL=http://127.0.0.1:8765 \
-  -e A2A_SERVER_TOKEN_FILE=$HOME/.local/share/dok3orchestrator/serve-a2a.token \
-  -- ~/.local/bin/dok3orchestrator mcp
-```
-
-- **Thin-client fallback**: When `A2A_SERVER_URL` is set, MCP forwards delegation, status, cancel, and `acp_session_control` to `serve-a2a`. If the daemon is unreachable, MCP attaches `daemon_warning` and falls back to in-process execution.
-- **Detached workers (`setsid`)**: Worker subprocesses run in their own Unix process group (`Setsid: true`), isolated from parent terminal signals while explicit cancel stops the entire worker group.
-- **Reconnect check**: Run `dok3orchestrator status --mine` (or `a2a_task_status({"mine": true})`) to inspect all tasks you delegated.
-
-### Web Dashboard UI
-
-`serve-a2a` serves built-in HTML dashboards at `/`, `/ui`, `/v1/ui`, `/v2/ui`, and `/v3/ui` without requiring a token for the static HTML. `/monitor/snapshot` and `/a2a` remain protected by `RequireToken`.
-
-To enable the model catalog in the default dashboard, create `monitor-models.json` in the service data directory. Set `name` to the catalog label, `base_url` to the HTTPS API base including `/v1` when required, and `token_file` to the absolute path of the owner-only Bearer credential file. Select **게이트웨이 모델 → 모델 목록 조회** to fetch model IDs through `GET /monitor/models`. API clients can use `GET /v1/models` with the same monitor Bearer token.
-
-The default dashboard (`/`, `/ui`, and `/v1/ui`) shows full counts for running, input required, failed, and queued tasks. Select a count to jump to its paginated list. The assignment queue counts submitted scheduler entries. Board messages remain accessible through the inbox and task status. The queue lists the oldest tasks first and filters by assignment readiness, approval, dependency, or other constraints. Completed and canceled tasks, the coordinator topology, and the timeline start collapsed. The history can be filtered by outcome. In task details, the prompt opens in a Markdown viewer with an expandable source view. The v1 dashboard flags running tasks whose last update exceeds the stale threshold. Bulk cancel applies to the queued and running tasks shown on the board. The dashboard asks for confirmation, and the server checks each task’s current state before canceling it. The v1 board is available through the authenticated `/monitor/snapshot?view=v1` response.
-
-### Resolve interrupted work
-
-V1 shows stopped executions with a missing outcome under **입력 필요**. After checking the outcome, open the task in v1 and choose **종결 또는 인계**. Enter a reason and evidence, such as the URL of a merged PR. The board records the disposition and keeps the execution error and instructions in the task details.
-
-```sh
-dok3orchestrator status --task-id task-123 --resolve completed \
-  --reason "Implemented in a follow-up PR" --evidence "Merged PR #42"
-```
-
-Use `--resolve canceled` for a superseded task. To hand off remaining work, queue or start a replacement using the current task's instructions and checkpoint, then use `--resolve handed-off --next-task-id task-456` to link its queued or running task. This closes the original task as canceled with a handoff record. The v1 action requires an operator credential. In legacy HTTP mode, use the configured privileged write token. The local operator CLI also supports this action.
-
-### Task-Specific Git Worktrees, Groups & Checkpoints
-
-- **Worktree isolation**: Pass `worktree_base` (CLI `-worktree`) to run a task in a dedicated checkout under `worktrees/` beside the board file. Uncommitted changes stay in the source checkout.
-- **Group delegation**: `dok3orchestrator ask-group -agents codex,claude -worktree HEAD "..."` runs 2–16 workers against one commit. Read-only review delegations automatically expand into a parallel review group when `review_quorum >= 2` and peer candidates exist.
-- **Checkpoints & cleanup**: `dok3orchestrator checkpoint <task-id>` saves tracked and non-ignored untracked files under `refs/dok3/checkpoints/`. After publishing to `main`, run `dok3orchestrator cleanup-worktree --merged` to remove clean merged checkouts.
-
-### Queue Scheduler, Two-Way Work & Preemptive Handoff
-
-- **Auto-dispatch queue scheduler**: Manage approved pending tasks with `dok3orchestrator queue` so idle executable agents pick up ready tasks within `pool.json` limits without duplicate assignment.
-- **Two-way work assignment**: Idle workers can pull work (`work` / `request_work`), and the coordinator can run `rollcall` checks to verify active work, remaining quota, and idle status before assigning tasks.
-- **Preemptive handoff**: `dok3orchestrator handoff` (and `a2a_handoff`) transfers in-flight work—and leadership if the caller is the active coordinator—to a healthy candidate before hitting `handoff_thresholds`.
-
-### Managed Jobs & `jobs.json` Configuration
-
-Every delegation runs through the same job loop and stores `task.job` on the board. Defaults live in `~/.local/share/dok3orchestrator/jobs.json` (override with `A2A_JOBS_FILE`).
-
-| `jobs.json` key | Default | Purpose |
+| 도구 이름 | 역할 | 주요 인자 |
 | :--- | :--- | :--- |
-| `default_fallback` | `[]` | Ordered fallback agent IDs used when attempts exhaust, sessions drop, or quotas trigger |
-| `max_attempts` | `3` | Turn limit (`1–10`) shared across `verify` retries and restart resumes |
-| `judge` | `"auto"` | Read-only completion verification (`auto` \| `off`) for write jobs without `verify` |
-| `require_evidence` | `true` | Re-prompts the session if final reply lacks `EVIDENCE:` and `UNVERIFIED:` lines |
-| `prompt_contract` | `"enforce"` | Enforces `dok3orchestrator prompt-template task\|review\|investigate` frames (`enforce` \| `warn` \| `off`) |
-| `message_contract` | `"warn"` | Checks board messages for required labels, `thread`, `DECISION:`, `EVIDENCE:`, and `UNVERIFIED:` |
-| `review_quorum` | `2` | Minimum distinct workers for automatic review groups and parallel `judge` checks |
-| `review_agents` | `default_fallback` | Candidate reviewer order for automatic review groups |
-| `parallel_split` | `"warn"` | Warns or rejects single delegations containing multiple independent items |
-| `stall_timeout` | `"10m"` | Turn progress timeout for ACP/Codex/Pi and total turn cap for Claude |
-| `close_session_on_done` | `true` | Releases idle ACP workers when a job reaches `done` |
-| `session_idle_ttl` | `"30m"` | Evicts idle ACP workers after the configured duration (`"0"` disables) |
-| `handoff_thresholds` | `20%` ctx / `85%` acct | Preemptive handoff thresholds before hitting context or account quota limits |
-| `work_assignment` | `auto_request_work: false` | Settings (`idle_threshold`, `response_timeout`) for worker pull requests and rollcall |
-| `notify` | disabled | Sends status notifications (`completed`, `failed`, `input-required`, `suspended`, `coordinator`) via `notify_queue`, `discord`, `telegram`, `kakao`, `webhook`, or `command` |
-
-### Recovery & `serve-a2a`
-
-`serve-a2a` runs job recovery at startup and every `-recover-interval` (default `30s`):
-- Reconnects `working` jobs whose runner exited or heartbeat went stale when `resume=session`.
-- Reruns `verify` if the job stopped during verification.
-- Moves unrecoverable jobs (no session, `resume=manual`, or exhausted attempts) to `input-required` with `job.last_error`.
-
-When a runner reports a quota error, including Claude's hourly, daily, or weekly limits, the dispatcher cools down that agent for 30 minutes without consuming an attempt. It hands off to an available fallback or pauses the job according to its resume policy. If an ACP runner rejects the requested mode, the dispatcher tries a fallback that can preserve the mode or puts the job in `input-required`. Checkout preparation errors and Codex failure diagnostics are recorded in the job result.
+| `a2a_discover_agents` | 등록된 Agent Card(`executable`, `executor`), 명명 세션, 최근 태스크, 리스·풀 상태 조회 | — |
+| `a2a_coordinator_lease` | 단일 지휘권 리스 관리(`status` \| `claim` \| `renew` \| `handoff`) 및 `expected_term` CAS | `action`, `agent_id`, `expected_term` |
+| `a2a_pool` | 계열별 위임 동시성 상·하한 조회 및 설정(`status` \| `set`) | `action`, `family`, `min`, `max`, `max_total` |
+| `a2a_agent_role` | 에이전트 역할 라벨 조회·설정·삭제(`list` \| `set` \| `clear`) | `action`, `agent`, `role` |
+| `a2a_delegate_to_agent` | 등록된 모든 에이전트(`pi`, `hermes`, `agy`, `codex`, `claude`, `command`)에 통합 위임 | `agent_id`, `prompt`, `session_name`, `worktree_base`, `verify`, `fallback` |
+| `acp_delegate_to_agy` | ACP 상주 세션 풀을 통해 AGY에 작업 위임 | `prompt`, `session_name`, `mode`, `model`, `async` |
+| `a2a_delegate_to_codex` | `codex exec --json` 브리지 위임 | `prompt`, `agent`, `session_name`, `sandbox`, `thread_id` |
+| `a2a_delegate_to_claude` | `claude -p --output-format json` 브리지 위임 | `prompt`, `session_name`, `permission_mode`, `session_id` |
+| `acp_session_control` | 실행 중 ACP 세션 제어(`status` \| `cancel` \| `set_mode` \| `set_model` \| `close`) | `action`, `session`, `mode`, `model` |
+| `a2a_send_message` | 공유 보드에 메시지 전송(`delegate` \| `review` \| `reply` \| `chat` \| `sync`) | `to_agent`, `content`, `from_agent`, `intent` |
+| `a2a_receive_messages` | 에이전트 수신함 조회(최대 20건, `newest` \| `oldest`, `unread_only`, `mark_read`) | `agent_id`, `unread_only`, `mark_read`, `order` |
+| `a2a_task_status` | 태스크 상세·`job` 상태 조회 및 상태 갱신 | `task_id`, `state` |
+| `a2a_delegate_group` | 단일 커밋 기준 2~16개 워커 병렬 워크트리 그룹 위임 | `agents`, `prompt`, `worktree_base`, `sandbox` |
+| `a2a_group_status` | 그룹 위임 배치 및 각 워커 태스크 결과 조회 | `group_id` |
+| `a2a_task_checkpoint` | 완료된 태스크 체크아웃의 추적·비무시 파일 상태를 로컬 Git ref로 저장 | `task_id` |
+| `a2a_restore_checkpoint` | 저장된 체크포인트 커밋을 새 워크트리와 태스크로 복원 | `task_id`, `commit` |
+| `a2a_cleanup_worktree` | `origin/main` 반영 검증 후 완료된 태스크 워크트리 안전 제거 | `task_id`, `published_commit` |
 
 ---
 
-## 3. Architecture & Protocols
+## Ecosystem TUI
 
-```
-┌────────────────┐ ┌────────────────┐ ┌────────────────┐ ┌────────────────┐
-│      AGY       │ │     Codex      │ │  Claude Code   │ │ Human · Script │
-└────────────────┘ └────────────────┘ └────────────────┘ └────────────────┘
-     MCP stdio          MCP stdio          MCP stdio       CLI · A2A HTTP
-         │                  │                  │                  │
-         ▼                  ▼                  ▼                  ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ dok3orchestrator (Single Go Binary) · internal/ packages               │
-│ cli ─▶ mcp · a2a ─▶ dispatch (tool routing & coordinator lease)         │
-│                                                                         │
-│ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐ │
-│ │ acp           │ │ codex/claude  │ │ pi            │ │ board         │ │
-│ │ SessionPool   │ │ exec / -p     │ │ -p --mode json│ │ tasks/msgs    │ │
-│ │ cancel/resume │ │ JSONL / JSON  │ │ auto-recover  │ │ flock atomic  │ │
-│ └───────────────┘ └───────────────┘ └───────────────┘ └───────────────┘ │
-└─────────────────────────────────────────────────────────────────────────┘
+`dok3orchestrator tui` (별칭: `dok3orchestrator console`)는 LLM 추가 호출 없이 로컬 보드·세션 스트림·Git 상태를 실시간으로 관제하는 Bubble Tea 콘솔입니다.
+
+```bash
+dok3orchestrator tui --workspace /path/to/repo --dark --interval 750ms
 ```
 
----
-
-## 4. MCP Tools & Interactive Sessions
-
-| Tool | Purpose | Required |
-| :--- | :--- | :--- |
-| `a2a_discover_agents` | List coordinator status, agent cards, named sessions, alive interactive sessions (5m heartbeat), and recent tasks | — |
-| `a2a_register_session` | Register or refresh an interactive terminal session (`cwd`, `repo_root`, `last_seen_at`) | `agent_id` |
-| `a2a_list_sessions` | List interactive sessions filtered by `cwd` (or git toplevel), `agent_id`, and `alive_only` | — |
-| `a2a_close_session` | Mark an interactive session closed | `session_id` |
-| `a2a_wait_message` | Long-poll for messages addressed to `session_id` plus agent broadcasts | — |
-| `a2a_pool` | Inspect or set per-family concurrency bounds (`status` \| `set`) | `action` |
-| `a2a_coordinator_lease` | Manage coordinator lease and succession (`status` \| `assign` \| `claim` \| `renew` \| `heartbeat` \| `handoff` \| `set_deputy` \| `set_succession` \| `check_absence`) | `action` |
-| `a2a_delegate_to_agent` | Delegate to any registered agent (`pi`, `hermes`, `codex`, `claude`, `agy`, etc.) | `agent_id`, `prompt` |
-| `acp_delegate_to_agy` | Delegate directly to AGY (`agy acp`) | `prompt` |
-| `a2a_delegate_to_codex` | Delegate directly to Codex (`codex exec`) | `prompt` |
-| `a2a_delegate_to_claude` | Delegate directly to Claude Code (`claude -p`) | `prompt` |
-| `a2a_agent_role` | List, set, or clear agent role labels | `action` |
-| `acp_session_control` | Control live ACP sessions (`status` \| `cancel` \| `set_mode` \| `set_model` \| `close`) | `action` |
-| `a2a_send_message` | Post a message (`delegate` \| `review` \| `reply` \| `chat` \| `sync`), optionally targeting `to_session` or threading via `reply_to` | `content` |
-| `a2a_receive_messages` | Read inbox messages for an agent, `user`, or `session_id` (max 20, refreshes heartbeat) | — |
-| `a2a_task_status` | Query task status/history, filter delegated tasks (`mine=true`), or cancel active workers (`state: "canceled"`) | — |
-
-### Interactive Session Collaboration
-
-When multiple interactive terminals (such as Claude Code and AGY) work in the same repository:
-1. Register each terminal with `a2a_register_session` (or `dok3orchestrator session register -agent claude -name main -cwd .`).
-2. Find peers touching the same repo via `a2a_discover_agents({"cwd": "."})` or `a2a_list_sessions({"cwd": ".", "alive_only": true})`.
-3. Message a specific terminal with `a2a_send_message({"to_session": "<id>", ...})` or `dok3orchestrator send -to-session <id> "..."`.
-4. Receive session messages via `a2a_receive_messages({"session_id": "<id>"})`, `a2a_wait_message({"session_id": "<id>"})`, or `dok3orchestrator watch -session <id>`.
-5. Pass `from_session` (CLI `-from-session` or `A2A_SESSION_ID`) when delegating so completion `reply` messages route back to that session.
+- **좌측 3-박스 역할 분리**: `ORCHESTRATOR`(지휘 리스·TTL) · `WORKERS`(진행 상태·현재 액션) · `INFRA / AUX`(동적 감지 프로세스 및 `DOK3_TUI_WATCH_PROCS`)
+- **우측 격리 세션 뷰 & 5개 탭**: `1:Live`(실제 에이전트 세션 트랜스크립트 실시간 팔로우) · `2:Diff`(Git diff) · `3:LLM`(선택적 엔드포인트 헬스) · `4:Msg`(보드 메시지) · `5:Infra`(풀·프로세스·명명 세션)
+- **실제 에이전트 TTY 즉시 연결 (`a` 키)**: 선택한 워커의 `pi`/`codex`/`claude` 인터랙티브 CLI에 `tea.ExecProcess`로 직접 진입하고 종료 시 TUI로 복귀합니다. 상세 확장 인터페이스는 [skills/dok3-orchestrator-tui/SKILL.md](./skills/dok3-orchestrator-tui/SKILL.md)를 참고하세요.
 
 ---
 
-## 5. Build & Test
+## Project Structure
 
-```sh
+```text
+dok3orchestrator-private/
+├── cmd/dok3orchestrator/          # CLI 진입점 (main.go)
+├── docs/                          # 데모 GIF · Excalidraw 아키텍처 다이어그램
+├── internal/
+│   ├── a2a/                       # A2A HTTP 서버 (/.well-known/agent.json, /monitor/snapshot, /a2a)
+│   ├── acp/                       # ACP stdio JSON-RPC 상주 세션 풀 · 취소 · 재개 (+ acptest)
+│   ├── agents/                    # 내장 및 동적(agents.json) Agent Card 레지스트리
+│   ├── board/                     # 공유 보드 · coord.json 리스 · roles · pool · flock 원자 저장
+│   ├── claude/                    # Claude Code (-p --output-format json) 러너
+│   ├── cli/                       # 서브커맨드 파서 · watch · coord · role · pool · tui
+│   ├── codex/                     # Codex CLI (codex exec --json) 러너 및 진행률 파서
+│   ├── datadir/                   # 데이터 디렉터리 (~/.local/share/dok3orchestrator) 해석
+│   ├── dispatch/                  # 17개 도구 스키마 · 라우팅 · 작업 루프 · 검증/판정/폴백/체크포인트
+│   ├── gate/                      # 개인 게이트 감지
+│   ├── jsonrpc/                   # 공용 JSON-RPC 요청/응답 타입
+│   ├── mcp/                       # MCP stdio 서버
+│   ├── monitor/                   # 민감 경로 제외 읽기 전용 모니터링 스냅샷
+│   ├── pi/                        # Pi Coding Agent (-p --mode json) 러너
+│   ├── tui/                       # Bubble Tea 3-박스 생태계 TUI 및 TTY 연결·확장 인터페이스
+│   └── turnwatch/                 # 에이전트 턴 진행 감시 및 실행 중 JSONL 관찰
+├── scripts/                       # AGENTS.yaml 검증 · commit-msg · macOS launchd 등록 스크립트
+├── skills/dok3-orchestrator-tui/  # TUI 운영·확장 가이드 스킬 (EN/KO/ZH)
+├── .github/workflows/go.yml       # CI (gofmt, go vet, go test -race, AGENTS.yaml)
+├── AGENTS.md / AGENTS.yaml        # 에이전트 협업 규칙 및 기계 판독용 아키텍처 명세
+├── go.mod / go.sum                # Go 1.24 모듈 정의 (Bubble Tea, Lip Gloss)
+├── LICENSE                        # Apache License 2.0
+└── NOTICE                         # 원작자 고지 (Copyright (c) 2026 LeeYudok)
+```
+
+---
+
+## Development & Verification
+
+```bash
 gofmt -l .
 go vet ./...
 go test -race ./...
-scripts/check-agents-yaml.sh
+./scripts/check-agents-yaml.sh
 ```
+
+---
+
+## References & Inspirations
+
+| 분류 | 레퍼런스 | 반영된 핵심 설계 패턴 |
+| :--- | :--- | :--- |
+| **MCP** | [Model Context Protocol](https://modelcontextprotocol.io/) | `internal/mcp` stdio 서버 및 17개 표준 도구 스키마 노출 |
+| **A2A** | [Agent2Agent (A2A) Protocol](https://a2a-protocol.org/) | Agent Card 디스커버리(`/.well-known/agent.json`) 및 HTTP 태스크/메시지 브리지 |
+| **ACP** | [Agent Client Protocol](https://agentclientprotocol.com/) | `internal/acp` 상주 워커 세션 풀, `session/resume`, 협조적 취소, 모드·모델 제어 |
+| **TUI** | [Bubble Tea](https://github.com/charmbracelet/bubbletea) · [Lip Gloss](https://github.com/charmbracelet/lipgloss) | `internal/tui` Elm 아키텍처 기반 3-박스 관제 콘솔 및 `tea.ExecProcess` TTY 연결 |
+| **RPC** | [JSON-RPC 2.0 Specification](https://www.jsonrpc.org/specification) | MCP · A2A · ACP 전송 계층 공통 메시지 포맷 |
+| **Git Isolation** | [git-worktree](https://git-scm.com/docs/git-worktree) | 태스크/그룹별 격리 체크아웃, 로컬 ref 체크포인트(`refs/dok3/checkpoints/`), 병합 검증 정리 |
+
+---
+
+## License
+
+Distributed under the **Apache License 2.0**. See [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for details.
