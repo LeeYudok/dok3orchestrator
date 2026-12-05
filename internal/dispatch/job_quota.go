@@ -12,7 +12,7 @@ import (
 var quotaCooldown = 30 * time.Minute
 
 // quotaPattern 은 실행기 오류 중 사용량·요청 한도를 뜻하는 문구다
-var quotaPattern = regexp.MustCompile(`(?i)\b429\b|rate[ _-]?limit|quota|usage limit|too many requests|insufficient[ _]credit|credit balance|resource[ _]exhausted|limit (?:reached|exceeded)`)
+var quotaPattern = regexp.MustCompile(`(?i)\b429\b|rate[ _-]?limit|quota|usage limit|too many requests|insufficient[ _]credit|credit balance|resource[ _]exhausted|limit (?:reached|exceeded)|hit your (?:[0-9]+[- ]hour|daily|weekly) limit\b`)
 
 func isQuotaError(err error) bool {
 	return err != nil && quotaPattern.MatchString(err.Error())

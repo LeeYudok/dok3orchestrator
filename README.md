@@ -184,7 +184,8 @@ Every delegation runs through the same job loop and stores `task.job` on the boa
 - Reconnects `working` jobs whose runner exited or heartbeat went stale when `resume=session`.
 - Reruns `verify` if the job stopped during verification.
 - Moves unrecoverable jobs (no session, `resume=manual`, or exhausted attempts) to `input-required` with `job.last_error`.
-- Pauses quota-limited jobs (`429` / rate limit / `hit your 5-hour limit`) for 30 minutes without consuming an attempt, and hands off to non-cooled-down fallbacks.
+
+When a runner reports a quota error, including Claude's hourly, daily, or weekly limits, the dispatcher cools down that agent for 30 minutes without consuming an attempt. It hands off to an available fallback or pauses the job according to its resume policy. If an ACP runner rejects the requested mode, the dispatcher tries a fallback that can preserve the mode or puts the job in `input-required`. Checkout preparation errors and Codex failure diagnostics are recorded in the job result.
 
 ---
 

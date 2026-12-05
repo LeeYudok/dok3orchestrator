@@ -10,7 +10,7 @@ import (
 )
 
 const quotaCards = `[
-	{"id":"limited","executor":{"type":"command","command":["sh","-c","cat >/dev/null; echo '429 Too Many Requests: usage limit reached' >&2; exit 1"],"prompt_mode":"stdin"}},
+	{"id":"limited","executor":{"type":"command","command":["sh","-c","cat >/dev/null; printf '%s\\n' \"You've hit your 5-hour limit\" >&2; exit 1"],"prompt_mode":"stdin"}},
 	{"id":"finisher","executor":{"type":"command","command":["sh","-c","cat >/dev/null; echo 끝냄"],"prompt_mode":"stdin"}},
 	{"id":"finisher2","executor":{"type":"command","command":["sh","-c","cat >/dev/null; echo 두번째가 끝냄"],"prompt_mode":"stdin"}}
 ]`
@@ -100,6 +100,8 @@ func TestQuotaPattern(t *testing.T) {
 	for msg, want := range map[string]bool{
 		"HTTP 429": true, "Rate limit exceeded": true, "You exceeded your current quota": true,
 		"usage limit reached, try again at 5pm": true, "exit status 1": false, "context length 4290 tokens": false,
+		"You've hit your 5-hour limit · resets 4:30am (Asia/Seoul)": true,
+		"You've hit your weekly limit":                              true, "you hit your context limit": false,
 	} {
 		if got := isQuotaError(errString(msg)); got != want {
 			t.Fatalf("isQuotaError(%q) = %v, 원하는 값 %v", msg, got, want)

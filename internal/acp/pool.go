@@ -89,11 +89,12 @@ func (p *SessionPool) PromptNotify(ctx context.Context, cwd, promptText, session
 	}
 	res, err := w.runPromptTurn(ctx, promptText, reused, mode, model, onSession)
 	p.releaseWorker(w)
-	if err == nil && w.isAlive() {
-		return res, nil
+	modeError := errors.Is(err, ErrModeRejected) || errors.Is(err, ErrModeRPC)
+	if (err == nil || modeError) && w.isAlive() {
+		return res, err
 	}
 	p.evictWorker(w.sessionID, w)
-	if !reused || ctx.Err() != nil || err == nil {
+	if !reused || ctx.Err() != nil || err == nil || modeError {
 		return res, err
 	}
 	w2, _, err2 := p.acquireWorker(ctx, cwd, w.sessionID)

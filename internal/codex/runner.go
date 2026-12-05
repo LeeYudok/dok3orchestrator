@@ -180,6 +180,9 @@ func runOnceWithUsage(ctx context.Context, cwd, sandbox, promptText, threadID, a
 		return "", nil, nil, outputError("codex exec", err, stderr.String())
 	}
 	if runErr != nil {
+		if diagnostic := failedEventMessage(stdout.Buffer.Bytes()); diagnostic != "" {
+			runErr = fmt.Errorf("%w (codex event: %s)", runErr, diagnostic)
+		}
 		return "", nil, nil, outputError("codex exec", runErr, stderr.String())
 	}
 	tid, msgs, usage, err := parseJSONLWithUsage(stdout.Buffer.String(), threadID)
