@@ -28,6 +28,7 @@ type worker struct {
 	sessionID      string
 	cwd            string
 	mode           string
+	availableModes []string // advertised modes from the session response
 	model          string
 	supportsResume bool
 	supportsClose  bool
@@ -147,7 +148,7 @@ func (w *worker) openSession(sessionID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("ACP session/new 실패: %w", err)
 	}
-	return parseSessionID(raw, sessionID, true)
+	return w.readSession(raw, sessionID, true)
 }
 
 // tryReconnectSession 은 session/resume 을 먼저 시도하고, 안 되면 session/load 로 폴백한다.
@@ -161,26 +162,42 @@ func (w *worker) tryReconnectSession(sessionID string) (string, bool) {
 	if w.supportsResume {
 		reqID := int(w.nextReqID.Add(1))
 		if raw, _, _, err := w.sendRPC(reqID, "session/resume", params, true); err == nil {
-			if sid, err := parseSessionID(raw, sessionID, false); err == nil {
+			if sid, err := w.readSession(raw, sessionID, false); err == nil {
 				return sid, true
 			}
 		}
 	}
 	reqID := int(w.nextReqID.Add(1))
 	if raw, _, _, err := w.sendRPC(reqID, "session/load", params, true); err == nil {
-		if sid, err := parseSessionID(raw, sessionID, false); err == nil {
+		if sid, err := w.readSession(raw, sessionID, false); err == nil {
 			return sid, true
 		}
 	}
 	return "", false
 }
 
-func parseSessionID(raw json.RawMessage, fallback string, strict bool) (string, error) {
+func (w *worker) readSession(raw json.RawMessage, fallback string, strict bool) (string, error) {
 	var res struct {
 		SessionID string `json:"sessionId"`
+		Modes     struct {
+			Current   string `json:"currentModeId"`
+			Available []struct {
+				ID string `json:"id"`
+			} `json:"availableModes"`
+		} `json:"modes"`
 	}
-	if err := json.Unmarshal(raw, &res); err == nil && res.SessionID != "" {
-		return res.SessionID, nil
+	if err := json.Unmarshal(raw, &res); err == nil {
+		if res.SessionID != "" || !strict && fallback != "" {
+			w.mode = res.Modes.Current
+			for _, mode := range res.Modes.Available {
+				if mode.ID != "" {
+					w.availableModes = append(w.availableModes, mode.ID)
+				}
+			}
+			if res.SessionID != "" {
+				return res.SessionID, nil
+			}
+		}
 	}
 	if !strict && fallback != "" {
 		return fallback, nil

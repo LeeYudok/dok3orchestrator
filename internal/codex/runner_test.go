@@ -173,6 +173,15 @@ func TestRunOnceStreamsAndErrors(t *testing.T) {
 			},
 		},
 		{
+			name:       "nonzero exit reports JSONL failure",
+			script:     `printf '%s\n' '{"type":"error","message":"reconnecting"}' 'incomplete' '{"type":"turn.failed","error":{"message":"model unavailable"}}'; exit 1`,
+			diagnostic: "model unavailable",
+			check: func(err error) bool {
+				var exitErr *exec.ExitError
+				return errors.As(err, &exitErr) && !strings.Contains(err.Error(), "reconnecting")
+			},
+		},
+		{
 			name: "invalid stdout", script: "printf '{'; " + stderrEvent,
 			diagnostic: stderrEventID,
 			check: func(err error) bool {

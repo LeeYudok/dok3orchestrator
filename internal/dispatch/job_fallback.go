@@ -15,12 +15,19 @@ const fallbackReplyLimit = 2000
 // failOver 는 지금 에이전트가 작업을 끝내지 못했을 때 남은 대체 에이전트 중 첫 실행 가능한 쪽으로 넘긴다(#68).
 // 같은 작업 ID·작업 폴더에서 시도 횟수를 새로 세고, 새 세션으로 시작한다. 넘겼으면 true.
 func (d *Dispatcher) failOver(r *jobRun, reason, lastReply string) bool {
+	return d.failOverWithMode(r, reason, lastReply, "")
+}
+
+func (d *Dispatcher) failOverWithMode(r *jobRun, reason, lastReply, requiredMode string) bool {
 	job, err := d.jobSnapshot(r.t.taskID)
 	if err != nil {
 		return false
 	}
 	job.ReadOnly = readOnlyJob(job) // 모드를 지우기 전에 읽기 전용 여부를 고정한다
-	job.Mode, job.Model = "", ""    // ACP 모드·모델은 이전 실행기 것이라 넘기지 않는다
+	job.Mode, job.Model = requiredMode, ""
+	if requiredMode == "plan" {
+		job.Sandbox, job.PermissionMode = "read-only", "plan"
+	}
 	var deferred []string
 	for len(job.Fallback) > 0 {
 		next := job.Fallback[0]
@@ -33,6 +40,9 @@ func (d *Dispatcher) failOver(r *jobRun, reason, lastReply string) bool {
 		backend, mode, berr := d.backendFor(next, job)
 		if berr != nil {
 			reason += fmt.Sprintf("; %s 실행 불가(%v)", next, berr)
+			continue
+		}
+		if !supportsFallbackMode(backend, requiredMode) {
 			continue
 		}
 		var nextSession string
@@ -51,6 +61,7 @@ func (d *Dispatcher) failOver(r *jobRun, reason, lastReply string) bool {
 			t.Job.Attempts, t.Job.VerifyRuns, t.Job.Phase = 0, 0, board.JobRunning
 			t.Job.Settlement = nil
 			t.Job.Mode, t.Job.Model, t.Job.SessionName, t.Job.ReadOnly = "", "", "", job.ReadOnly
+			t.Job.Sandbox, t.Job.PermissionMode = job.Sandbox, job.PermissionMode
 			if _, isACP := backend.(acpBackend); isACP {
 				t.Job.Mode = mode
 			}

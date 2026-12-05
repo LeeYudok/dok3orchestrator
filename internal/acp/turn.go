@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/LeeYudok/dok3orchestrator/internal/gate"
 	"github.com/LeeYudok/dok3orchestrator/internal/turnwatch"
 )
+
+// ErrModeRejected indicates the worker cannot apply the required session mode.
+var ErrModeRejected = errors.New("ACP 실행 모드 거절")
 
 // runPromptTurn 은 turnMu 를 잡고 턴을 실행한다. onSession 은 턴을 예약한 직후(프롬프트 전송 전) 호출된다.
 // 취소는 턴 세대 단위로 기록되어, 전송 전 취소는 프롬프트를 보내지 않고 cancelled 로 끝난다(#58·#59).
@@ -199,7 +203,7 @@ func (w *worker) readUntilResponse(reqID int, suppressUpdates bool, progress fun
 		}
 		if env.ID != nil && *env.ID == reqID {
 			if env.Error != nil {
-				return nil, "", nil, fmt.Errorf("ACP RPC 에러 (%d): %s", env.Error.Code, env.Error.Message)
+				return nil, "", nil, env.Error
 			}
 			return env.Result, strings.TrimSpace(strings.Join(chunks, "")), tools, nil
 		}
@@ -234,10 +238,17 @@ func (w *worker) applyTurnOptionsLocked(mode, model string) error {
 }
 
 func (w *worker) applyModeLocked(modeID string) error {
+	if len(w.availableModes) > 0 && !slices.Contains(w.availableModes, modeID) {
+		return fmt.Errorf("%w: %s (지원 모드: %s)", ErrModeRejected, modeID, strings.Join(w.availableModes, ", "))
+	}
 	reqID := int(w.nextReqID.Add(1))
 	_, _, _, err := w.sendRPC(reqID, "session/set_mode", map[string]any{"sessionId": w.sessionID, "modeId": modeID}, false)
 	if err == nil {
 		w.setModeValue(modeID)
+	}
+	var rejected *rpcError
+	if errors.As(err, &rejected) {
+		return fmt.Errorf("%w: %w", ErrModeRejected, err)
 	}
 	return err
 }

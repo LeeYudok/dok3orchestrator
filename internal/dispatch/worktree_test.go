@@ -113,6 +113,10 @@ func TestDelegationWorktreeFailureReleasesPool(t *testing.T) {
 	if err != nil || len(tasks) != 1 || tasks[0].State != "failed" || tasks[0].Worktree != nil {
 		t.Fatalf("tasks = %+v, %v", tasks, err)
 	}
+	job := tasks[0].Job
+	if job == nil || job.Attempts != 0 || job.Cwd != repo || !strings.Contains(job.LastError, "prepare task checkout") {
+		t.Fatalf("worktree setup failure missing from job: %+v", job)
+	}
 	delete(args, "worktree_base")
 	if _, err := d.CallTool(context.Background(), "a2a_delegate_to_agent", args); err != nil {
 		t.Fatalf("regular delegation failed after worktree failure: %v", err)
@@ -128,6 +132,36 @@ func TestInvalidWorktreeRevisionDoesNotReserveTask(t *testing.T) {
 	tasks, err := d.Board.ListTasks(10)
 	if err != nil || len(tasks) != 0 {
 		t.Fatalf("tasks = %+v, %v", tasks, err)
+	}
+}
+
+func TestDelegationCheckoutLockFailureRecordsReason(t *testing.T) {
+	d, _, _ := worktreeFixture(t)
+	root, err := d.Board.WorktreeRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkout := filepath.Join(root, "task-test")
+	if err := os.MkdirAll(checkout, 0700); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := d.Board.TryLockWorktree(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	args := map[string]any{"agent_id": "worker", "cwd": checkout, "prompt": "should not run"}
+	if _, err := d.CallTool(context.Background(), "a2a_delegate_to_agent", args); err == nil {
+		t.Fatal("delegation acquired a locked checkout")
+	}
+	tasks, err := d.Board.ListTasks(1)
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("tasks = %+v, %v", tasks, err)
+	}
+	task := tasks[0]
+	if task.State != "failed" || task.Job == nil || task.Job.Attempts != 0 ||
+		!strings.Contains(task.Job.LastError, "acquire task checkout") {
+		t.Fatalf("checkout lock failure missing from job: %+v", task)
 	}
 }
 

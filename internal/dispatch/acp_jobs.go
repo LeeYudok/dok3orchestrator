@@ -86,7 +86,7 @@ func (d *Dispatcher) runJobLoop(ctx context.Context, r *jobRun) (AgyDelegateResu
 	stop := d.keepJobAlive(ctx, r.t.taskID, r.t.from)
 	defer stop()
 	defer d.releaseSuspended(r) // defer 는 역순이라 release() 다음에 실행된다
-	release, err := d.guardCheckout(r.t.cwd, r.t.from, r.agentID, r.t.prompt, r.t.taskID, r.t.sid)
+	release, err := d.guardCheckout(r.t.cwd, r.t.taskID)
 	if err != nil {
 		return AgyDelegateResult{}, err
 	}

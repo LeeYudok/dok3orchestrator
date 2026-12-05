@@ -44,8 +44,7 @@ func (d *Dispatcher) startDelegation(ctx context.Context, args map[string]any, c
 	defer stopHeartbeat()
 	workspace, err := d.createTaskWorktree(ctx, source, root, msg.TaskID, commit)
 	if err != nil {
-		_, boardErr := d.Board.UpsertTask(from, to, prompt, "failed", msg.TaskID, session)
-		return board.Message{}, errors.Join(fmt.Errorf("prepare task %s: %w", msg.TaskID, err), boardErr)
+		return board.Message{}, d.failJobStart(msg.TaskID, "", source, "prepare task checkout", err)
 	}
 	*cwd = workspace.Path
 	return msg, nil
@@ -115,11 +114,15 @@ func gitWithEnv(ctx context.Context, cwd string, env []string, args ...string) (
 	return strings.TrimSpace(string(output)), nil
 }
 
-func (d *Dispatcher) guardCheckout(cwd, from, to, prompt, taskID, session string) (func(), error) {
+func (d *Dispatcher) guardCheckout(cwd, taskID string) (func(), error) {
 	release, err := d.Board.TryLockWorktree(cwd)
 	if err != nil {
-		_, stateErr := d.Board.UpsertTask(from, to, prompt, "failed", taskID, session)
-		return nil, errors.Join(fmt.Errorf("acquire task checkout: %w", err), stateErr)
+		return nil, d.failJobStart(taskID, runnerID, cwd, "acquire task checkout", err)
 	}
 	return release, nil
+}
+
+func (d *Dispatcher) failJobStart(taskID, runner, cwd, stage string, cause error) error {
+	err := fmt.Errorf("%s (%s): %w", stage, taskID, cause)
+	return errors.Join(err, d.Board.FailJobStart(taskID, runner, cwd, err.Error()))
 }

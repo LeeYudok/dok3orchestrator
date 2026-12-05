@@ -14,6 +14,10 @@ type rpcError struct {
 	Message string `json:"message"`
 }
 
+func (e *rpcError) Error() string {
+	return fmt.Sprintf("ACP RPC 에러 (%d): %s", e.Code, e.Message)
+}
+
 type envelope struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      *int            `json:"id,omitempty"`

@@ -19,6 +19,7 @@ const (
 	envListOnly  = "A2A_ACPTEST_LIST_ONLY"
 	envLog       = "A2A_ACPTEST_LOG"
 	envLogParams = "A2A_ACPTEST_LOG_PARAMS"
+	envModeTest  = "A2A_ACPTEST_MODE_TEST"
 )
 
 // Main 은 TestMain 에서 호출한다. 모의 서버로 다시 실행된 경우 서버를 돌리고 종료한다.
@@ -60,6 +61,11 @@ func Command(t testing.TB) []string {
 // ListOnly 는 모의 서버가 session/new 를 거부하게 한다. session/list 가 세션을 열지 않는지 확인할 때 쓴다.
 func ListOnly(t testing.TB) {
 	t.Setenv(envListOnly, "1")
+}
+
+// TestMode makes the mock advertise a single auto mode or reject session/set_mode.
+func TestMode(t testing.TB, behavior string) {
+	t.Setenv(envModeTest, behavior)
 }
 
 // LogMethods 는 모의 서버가 받은 메서드 이름을 path 에 한 줄씩 남기게 한다
@@ -123,6 +129,10 @@ func handle(sc *bufio.Scanner, out io.Writer, req request) {
 			fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"error":{"code":-32600,"message":"unexpected session creation"}}`+"\n", *req.ID)
 			return
 		}
+		if os.Getenv(envModeTest) == "auto-only" {
+			fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"result":{"sessionId":"sess-mock-1","modes":{"currentModeId":"auto","availableModes":[{"id":"auto","name":"Auto"}]}}}`+"\n", *req.ID)
+			return
+		}
 		fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"result":{"sessionId":"sess-mock-1"}}`+"\n", *req.ID)
 	case "session/list":
 		writeSessionList(out, req)
@@ -130,6 +140,10 @@ func handle(sc *bufio.Scanner, out io.Writer, req request) {
 		fmt.Fprintln(out, `{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"REPLAY_OLD_NOISE"}}}}`)
 		writeLoadedSession(out, req)
 	case "session/set_mode", "session/set_config_option", "session/set_model", "session/close":
+		if req.Method == "session/set_mode" && os.Getenv(envModeTest) == "reject" {
+			fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"error":{"code":-32603,"message":"Internal error"}}`+"\n", *req.ID)
+			return
+		}
 		fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"result":{}}`+"\n", *req.ID)
 	case "session/prompt":
 		fmt.Fprintln(out, `{"jsonrpc":"2.0","id":900,"method":"session/request_permission","params":{"options":[{"optionId":"allow-once","kind":"allow_once"}]}}`)

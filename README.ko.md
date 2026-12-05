@@ -170,6 +170,8 @@ dok3orchestrator ask-claude -s review "최근 커밋의 에러 래핑 누락 여
 | `interrupted` | 사용자 입력을 기다린다. 사유는 `job.last_error`에 남긴다. |
 | `done` | 완료·실패·취소 결과를 보드에 남기고 설정에 따라 ACP 워커를 정리한다. 게시한 뒤에는 `cleanup-worktree --merged`로 깨끗한 checkout을 정리할 수 있다. |
 
+Claude의 시간·일간·주간 한도를 비롯한 사용량 한도 오류는 시도 횟수를 차감하지 않는다. 해당 에이전트를 30분 쉬게 하고, 가용한 대체 에이전트에게 넘기거나 재개 정책에 따라 보류한다. ACP 실행기가 요청한 모드를 거절하면 그 모드를 유지할 수 있는 대체 실행기로 넘기거나 `input-required`로 둔다. 워크트리 준비 오류와 Codex 종료 오류는 작업 결과에 남긴다.
+
 `dok3orchestrator cleanup-worktree --merged`는 끝난 작업의 checkout을 확인한다. HEAD가 기준 커밋과 다르고 새로 가져온 `origin/main`에 포함되며 checkout에 미커밋 변경이나 미추적 파일이 없으면 삭제한다. 결과에는 건너뛴 이유를 적는다.
 
 쓰기 작업이 시도를 다 쓰면 같은 세션에서 마무리 턴을 최대 두 번 실행한다. 턴마다 90초 상한을 두고 기존 시도 횟수는 그대로 둔다. 저장한 진행 기록 `.dok3-settlement-<task-id>-<agent-id>.md`는 넘김 사유나 최종 응답에 표시한다. 보존할 기록 파일을 작업 폴더 밖에 옮긴 뒤 `cleanup-worktree`를 실행한다. 정리 명령은 추적하지 않는 파일이 남아 있으면 중단한다. `resume=session`은 재시작 뒤 마무리를 이어가고 이미 쓴 기록을 사용한다. 완료 판정의 `DONE`에는 직접 확인한 명령 출력, 파일 내용 또는 로그를 `EVIDENCE:` 줄로 적어야 한다. 근거가 없으면 `CONTINUE`로 처리한다.

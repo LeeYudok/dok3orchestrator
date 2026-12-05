@@ -121,6 +121,8 @@ func (d *Dispatcher) turnError(ctx context.Context, r *jobRun, job board.TaskJob
 		return turnOutcome{done: true, out: out, err: err}
 	case isQuotaError(err):
 		return d.handleQuota(r, job, res, err)
+	case errors.Is(err, acp.ErrModeRejected):
+		return d.handleModeRejection(r, job, res, err)
 	case job.Attempts < job.MaxAttempts:
 		_, _ = d.Board.UpdateOwnedJob(r.t.taskID, runnerID, func(t *board.Task) error {
 			t.Job.LastError = "재시도 예정: " + err.Error()

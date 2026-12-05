@@ -143,8 +143,7 @@ func (d *Dispatcher) startJob(ctx context.Context, args map[string]any, agentID 
 		}
 		return nil
 	}); err != nil {
-		_, _ = d.Board.UpsertTask(t.from, agentID, t.prompt, "failed", t.taskID, t.sid)
-		return AgyDelegateResult{}, err
+		return AgyDelegateResult{}, d.failJobStart(t.taskID, "", t.cwd, "save job spec", err)
 	}
 	if !boolArg(args, "async", false) {
 		return d.runJob(ctx, r)
