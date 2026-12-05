@@ -144,8 +144,8 @@ func upsertTaskInState(st *boardState, creator, assignee, title, state, taskID, 
 			continue
 		}
 		if state != "" {
-			if st.Tasks[i].Resolution != nil && st.Tasks[i].State != state {
-				return Task{}, fmt.Errorf("종결 기록이 있는 작업은 상태를 바꿀 수 없습니다")
+			if err := validateTaskStateUpdate(st.Tasks[i], state); err != nil {
+				return Task{}, err
 			}
 			st.Tasks[i].State = state
 			if j := st.Tasks[i].Job; j != nil && terminalState(state) {
@@ -276,7 +276,8 @@ func addMessage(st *boardState, from, to, content, intent, taskID, state, sessio
 func addMessageReply(st *boardState, from, to, content, intent, taskID, state, session, replyTo, toSession, mode string) (Message, error) {
 	now := nowSeconds()
 	// 끝난 작업에 남기는 메시지는 상태를 되돌리지 않는다. 상태는 a2a_task_status·작업 실행기만 바꾼다(#116)
-	if i := findTask(st.Tasks, taskID); i >= 0 && terminalState(st.Tasks[i].State) && !terminalState(state) {
+	if i := findTask(st.Tasks, taskID); i >= 0 && !terminalState(state) &&
+		(terminalState(st.Tasks[i].State) || st.Tasks[i].NeedsOutcomeReconciliation()) {
 		state = ""
 	}
 	task, err := upsertTaskInState(st, from, to, content, state, taskID, session, now)

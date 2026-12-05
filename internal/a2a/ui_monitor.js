@@ -33,7 +33,8 @@
     ? dateValue(value).toLocaleTimeString("en-GB", { hourCycle: "h23" }) : "—";
   const fullTime = (value) => value && !Number.isNaN(dateValue(value).valueOf())
     ? dateValue(value).toLocaleString("sv-SE", { hourCycle: "h23" }) : "—";
-  const canCancel = (task) => task.state === "working" || task.state === "submitted";
+  const canCancel = (task) => (task.state === "working" || task.state === "submitted")
+    && !task.outcome_pending && task.job?.phase !== "done";
   const format = { esc, label, time, fullTime, tone, canCancel };
   const v1 = window.monitorV1;
   const workBoard = window.monitorWorkBoard;

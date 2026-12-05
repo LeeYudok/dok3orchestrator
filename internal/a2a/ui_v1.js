@@ -54,7 +54,8 @@ window.monitorV1 = (() => {
       return;
     }
     const { esc, label, tone } = format;
-    const tasks = snapshot.tasks || [];
+    const tasks = (snapshot.tasks || []).map((task) => task.outcome_pending
+      ? { ...task, state: "input-required" } : task);
     const filter = $("v1StateFilter").value;
     const matching = filter ? tasks.filter((task) => task.state === filter) : tasks;
     const visible = matching.slice(0, 8);

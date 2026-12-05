@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// TaskResolution records an operator's disposition of an input-required task.
+// TaskResolution records an operator's disposition of an unresolved task.
 // This is separate from the worker's verdict and original execution error.
 type TaskResolution struct {
 	Outcome    string  `json:"outcome"`
@@ -40,9 +40,30 @@ func (r TaskResolution) terminalState() (string, error) {
 	}
 }
 
-// ResolveInputRequired updates the legacy state and stores the evidence under
-// the same lock. The old job error, checkpoint and messages remain available.
-func (b *Board) ResolveInputRequired(taskID string, resolution TaskResolution) (Task, error) {
+// NeedsOutcomeReconciliation reports a stopped job whose result is missing from the task state.
+func (t Task) NeedsOutcomeReconciliation() bool {
+	return t.State == "submitted" && t.Job != nil && t.Job.Phase == JobDone
+}
+
+func validateTaskStateUpdate(task Task, state string) error {
+	if state == task.State {
+		return nil
+	}
+	if task.Resolution != nil {
+		return fmt.Errorf("종결 기록이 있는 작업은 상태를 바꿀 수 없습니다")
+	}
+	if task.NeedsOutcomeReconciliation() {
+		return fmt.Errorf("종료 결과가 누락된 작업은 사유와 근거를 남겨 종결해야 합니다")
+	}
+	if terminalState(task.State) && task.Job != nil && task.Job.Phase == JobDone && !terminalState(state) {
+		return fmt.Errorf("실행이 끝난 작업은 진행 상태로 되돌릴 수 없습니다")
+	}
+	return nil
+}
+
+// ResolveTask records the operator outcome for input-required tasks and stopped jobs
+// with a missing outcome. The job error, checkpoint and messages remain available.
+func (b *Board) ResolveTask(taskID string, resolution TaskResolution) (Task, error) {
 	resolution.Reason = strings.TrimSpace(resolution.Reason)
 	resolution.Evidence = strings.TrimSpace(resolution.Evidence)
 	resolution.NextTaskID = strings.TrimSpace(resolution.NextTaskID)
@@ -66,8 +87,8 @@ func (b *Board) ResolveInputRequired(taskID string, resolution TaskResolution) (
 			out = attachMessages(*task, st.Messages)
 			return nil
 		}
-		if task.State != "input-required" {
-			return fmt.Errorf("입력 필요 상태의 작업만 종결 처리할 수 있습니다")
+		if task.State != "input-required" && !task.NeedsOutcomeReconciliation() {
+			return fmt.Errorf("입력 필요 상태이거나 종료 결과가 누락된 작업만 종결 처리할 수 있습니다")
 		}
 		if err := validateResolutionSuccessor(st.Tasks, taskID, resolution.NextTaskID); err != nil {
 			return err
@@ -96,7 +117,7 @@ func validateResolutionSuccessor(tasks []Task, sourceID, nextID string) error {
 		return nil
 	}
 	idx := findTask(tasks, nextID)
-	if sourceID == nextID || idx < 0 || (tasks[idx].State != "submitted" && tasks[idx].State != "working") {
+	if sourceID == nextID || idx < 0 || (!tasks[idx].AwaitingAssignment() && tasks[idx].State != "working") {
 		return fmt.Errorf("이어받을 작업은 별도의 대기 또는 진행 중 작업이어야 합니다")
 	}
 	return nil

@@ -43,21 +43,22 @@ type Agent struct {
 // Task is the safe monitor view of a board task. Titles and message bodies are omitted because
 // delegated messages are copied into task titles by the bridge.
 type Task struct {
-	GroupID       string   `json:"group_id,omitempty"`
-	BaseCommit    string   `json:"base_commit,omitempty"`
-	TaskID        string   `json:"task_id"`
-	State         string   `json:"state"`
-	Creator       string   `json:"creator"`
-	Assignee      string   `json:"assignee"`
-	CreatedAt     string   `json:"created_at,omitempty"`
-	UpdatedAt     string   `json:"updated_at,omitempty"`
-	Priority      int      `json:"priority,omitempty"`
-	Approved      *bool    `json:"approved,omitempty"`
-	DependsOn     []string `json:"depends_on,omitempty"`
-	BlockedReason string   `json:"blocked_reason,omitempty"`
-	BlockedDetail string   `json:"blocked_detail,omitempty"`
-	Scope         string   `json:"scope,omitempty"`
-	IssueRef      string   `json:"issue_ref,omitempty"`
+	GroupID        string   `json:"group_id,omitempty"`
+	BaseCommit     string   `json:"base_commit,omitempty"`
+	TaskID         string   `json:"task_id"`
+	State          string   `json:"state"`
+	Creator        string   `json:"creator"`
+	Assignee       string   `json:"assignee"`
+	CreatedAt      string   `json:"created_at,omitempty"`
+	UpdatedAt      string   `json:"updated_at,omitempty"`
+	Priority       int      `json:"priority,omitempty"`
+	Approved       *bool    `json:"approved,omitempty"`
+	DependsOn      []string `json:"depends_on,omitempty"`
+	BlockedReason  string   `json:"blocked_reason,omitempty"`
+	BlockedDetail  string   `json:"blocked_detail,omitempty"`
+	Scope          string   `json:"scope,omitempty"`
+	IssueRef       string   `json:"issue_ref,omitempty"`
+	OutcomePending bool     `json:"outcome_pending,omitempty"`
 }
 
 // Session is the monitor view of a named session. Cwd and session IDs are omitted.
@@ -158,8 +159,18 @@ func build(raw board.Snapshot, cards []agents.Card, now time.Time, staleAfter ti
 		}
 		return tasks[i].TaskID < tasks[j].TaskID
 	})
-	for _, task := range tasks[:min(len(tasks), taskLimit)] {
-		out.Tasks = append(out.Tasks, buildTask(task))
+	for _, task := range tasks {
+		if len(out.Tasks) == taskLimit {
+			break
+		}
+		item := buildTask(task)
+		if isStale != nil {
+			if workSection(task) == "" {
+				continue
+			}
+			item.OutcomePending = task.NeedsOutcomeReconciliation()
+		}
+		out.Tasks = append(out.Tasks, item)
 	}
 	if isStale != nil {
 		out.WorkBoard = buildWorkBoard(tasks, isStale)

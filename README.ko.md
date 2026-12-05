@@ -630,6 +630,8 @@ dok3orchestrator serve-a2a -addr 127.0.0.1:8765
 | `tasks/send` | `a2a_send_message` |
 | `tasks/get` (또는 `a2a_task_status`) | `a2a_task_status` |
 
+v1(`/v1/ui`)의 **배정 대기**는 스케줄러에 등록된 대기 작업을 센다. 보드 메시지는 수신함과 작업 상세에서 조회한다. 실행이 끝나고 결과가 비어 있으면 **입력 필요**에 표시한다. 운영자는 **종결 또는 인계**에서 사유와 근거를 기록한다.
+
 ### 7.1 상시 데몬 경유 운영 모드 (권장, #100)
 
 에이전트 세션(Claude Code·Codex·AGY)이 끊기거나 종료되어도 위임된 작업자가 죽지 않고 임무를 끝까지 수행하게 하려면 `serve-a2a` 를 launchd 상시 데몬으로 띄우고 각 MCP 설정에 `A2A_SERVER_URL` 과 `A2A_SERVER_TOKEN_FILE` 을 지정한다.

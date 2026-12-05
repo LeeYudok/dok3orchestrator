@@ -16,7 +16,7 @@ func TestWorkBoardCountsPastSnapshotCapAndPagesOldestFirst(t *testing.T) {
 	for i := 179; i >= 0; i-- {
 		tasks = append(tasks, board.Task{
 			State: "submitted", TaskID: fmt.Sprintf("queued-%03d", i),
-			CreatedAt: 20 + float64(i), UpdatedAt: 220 + float64(i),
+			CreatedAt: 20 + float64(i), UpdatedAt: 220 + float64(i), Queue: &board.TaskQueue{Approved: true},
 		})
 	}
 	for i := range 60 {
@@ -33,7 +33,7 @@ func TestWorkBoardCountsPastSnapshotCapAndPagesOldestFirst(t *testing.T) {
 	if queue.Total != 180 || queue.Pages != 30 || len(queue.Tasks) != 6 || queue.Tasks[0].TaskID != "queued-000" {
 		t.Fatalf("first queue page = %+v", queue)
 	}
-	if first.QueueCounts["manual"] != 180 || first.Sections["done"].Total != 60 {
+	if first.QueueCounts["ready"] != 180 || first.Sections["done"].Total != 60 {
 		t.Fatalf("full counts = %+v / %+v", first.QueueCounts, first.Sections["done"])
 	}
 	last := snapshot.WorkBoard.Page(map[string]int{"queue": 1_000_000}, "", "").Sections["queue"]
@@ -55,13 +55,33 @@ func TestWorkBoardQueueReadinessUsesCurrentPrerequisites(t *testing.T) {
 			Approved: true, DependsOn: []string{"dependency"}, BlockedReason: board.ReasonPoolFull, BlockedDetail: "old pool detail",
 		}},
 		{TaskID: "capacity", State: "submitted", Queue: &board.TaskQueue{Approved: true, BlockedReason: board.ReasonPoolFull}},
-		{TaskID: "manual", State: "submitted"},
+		{TaskID: "message", State: "submitted"},
+		{TaskID: "has-execution", State: "submitted", Queue: &board.TaskQueue{Approved: true}, Job: &board.TaskJob{Phase: board.JobRunning}},
+		{TaskID: "already-assigned", State: "submitted", Queue: &board.TaskQueue{Approved: true, DispatchCount: 1}},
+		{TaskID: "missing-outcome", State: "submitted", Job: &board.TaskJob{Phase: board.JobDone}},
 	}
-	full := buildWorkBoard(tasks, nil)
-	for _, key := range []string{"ready", "approval", "dependency", "blocked", "manual"} {
+	snapshot := build(board.Snapshot{Tasks: tasks}, nil, time.Now(), 0, func(board.Task) bool { return false })
+	for _, task := range snapshot.Tasks {
+		switch task.TaskID {
+		case "message", "has-execution", "already-assigned":
+			t.Errorf("unexpected recent v1 task: %+v", task)
+		case "missing-outcome":
+			if !task.OutcomePending {
+				t.Errorf("recent task is missing its outcome flag: %+v", task)
+			}
+		}
+	}
+	full := snapshot.WorkBoard
+	for _, key := range []string{"ready", "approval", "dependency", "blocked"} {
 		if full.QueueCounts[key] != 1 {
 			t.Errorf("queue counts = %+v", full.QueueCounts)
 		}
+	}
+	unfiltered := full.Page(nil, "", "")
+	attention := unfiltered.Sections["attention"]
+	if unfiltered.Sections["queue"].Total != 4 || attention.Total != 1 ||
+		attention.Tasks[0].TaskID != "missing-outcome" || !attention.Tasks[0].OutcomePending {
+		t.Fatalf("unexpected assignment queue or missing outcome: %+v", unfiltered.Sections)
 	}
 	ready := full.Page(nil, "ready", "").Sections["queue"].Tasks[0]
 	if ready.BlockedReason != "" || ready.BlockedDetail != "" {

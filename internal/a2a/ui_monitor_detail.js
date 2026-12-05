@@ -1,6 +1,7 @@
 function renderMonitorDetail(root, result, taskId, { esc, label, canCancel, time, fullTime }, v1) {
   const task = result.task || result;
   const job = task.job || {};
+  const outcomePending = task.state === "submitted" && job.phase === "done";
   const messages = result.messages || task.messages || [];
   const reply = [...messages].reverse().find((message) => message.intent === "reply")
     || (messages.length > 1 ? messages.at(-1) : null);
@@ -13,7 +14,7 @@ function renderMonitorDetail(root, result, taskId, { esc, label, canCancel, time
   }
 
   root.querySelector(".detail-meta").innerHTML = `<h3>${esc(task.title || taskId)}</h3>
-    <p class="muted">${esc([task.assignee, label(task.state), job.session_name || task.session_name, job.phase].filter(Boolean).join(" · "))}</p>
+    <p class="muted">${esc([task.assignee, outcomePending ? "종료 결과 확인" : label(task.state), job.session_name || task.session_name, job.phase].filter(Boolean).join(" · "))}</p>
     <p class="muted mono">${esc(`등록 ${fullTime(task.created_at)} · 갱신 ${fullTime(task.updated_at)}`)}</p>
     ${job.attempts != null ? `<p class="muted">시도 ${esc(job.attempts)} / ${esc(job.max_attempts ?? "—")}</p>` : ""}`;
   window.monitorMarkdown.renderInto(root.querySelector(".detail-prompt"), job.prompt || "", esc);
@@ -25,7 +26,7 @@ function renderMonitorDetail(root, result, taskId, { esc, label, canCancel, time
     ${block("최근 오류", job.last_error)}
     ${block("완료 보고", reply?.content || reply?.body)}
     ${window.monitorTaskResolution.history(task.resolution, esc, fullTime)}
-    ${task.state === "input-required" ? `<button type="button" data-resolve-task="${esc(taskId)}">종결 또는 인계</button>` : ""}
+    ${task.state === "input-required" || outcomePending ? `<button type="button" data-resolve-task="${esc(taskId)}">종결 또는 인계</button>` : ""}
     ${v1.messages(job, messages, { esc, time })}
     ${canCancel(task) ? '<button class="danger" id="cancelOneBtn" type="button">이 작업 취소</button>' : ""}`;
   if (historyOpen) rest.querySelector(".v1-messages").open = true;

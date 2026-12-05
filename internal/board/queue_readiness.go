@@ -1,5 +1,10 @@
 package board
 
+// AwaitingAssignment reports whether the scheduler can consider a task for its first assignment.
+func (t Task) AwaitingAssignment() bool {
+	return t.State == "submitted" && t.Queue != nil && t.Job == nil && t.Queue.DispatchCount == 0
+}
+
 // QueueBlocker describes an unmet prerequisite for automatic assignment.
 type QueueBlocker struct {
 	Reason string
@@ -12,7 +17,7 @@ func QueuePrerequisiteBlockers(tasks []Task) map[string]QueueBlocker {
 	byID := indexTasksByID(tasks)
 	blockers := make(map[string]QueueBlocker)
 	for _, task := range tasks {
-		if task.State != "submitted" || task.Queue == nil {
+		if !task.AwaitingAssignment() {
 			continue
 		}
 		if !task.Queue.Approved {

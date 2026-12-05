@@ -34,7 +34,7 @@ func TestParticipantCannotReopenResolvedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	proof := board.TaskResolution{Outcome: "completed", Reason: "Externally finished", Evidence: "Merged change", ResolvedBy: "user"}
-	if _, err := d.Board.ResolveInputRequired(task.TaskID, proof); err != nil {
+	if _, err := d.Board.ResolveTask(task.TaskID, proof); err != nil {
 		t.Fatal(err)
 	}
 	args := map[string]any{"task_id": task.TaskID, "state": "working"}

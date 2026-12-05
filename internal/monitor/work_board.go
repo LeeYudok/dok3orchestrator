@@ -34,13 +34,17 @@ type WorkTask struct {
 func buildWorkBoard(tasks []board.Task, isStale func(board.Task) bool) *WorkBoard {
 	out := &WorkBoard{
 		Sections:    make(map[string]WorkSection, 5),
-		QueueCounts: make(map[string]int, 5),
+		QueueCounts: make(map[string]int, 4),
 	}
 	prerequisites := board.QueuePrerequisiteBlockers(tasks)
 	queuedAt := make(map[string]float64)
 	for _, task := range tasks {
+		section := workSection(task)
+		if section == "" {
+			continue
+		}
 		item := WorkTask{Task: buildTask(task)}
-		section := workSection(task.State)
+		item.OutcomePending = task.NeedsOutcomeReconciliation()
 		if isStale != nil && isStale(task) {
 			item.Stale = true
 			out.Stale++
@@ -51,7 +55,7 @@ func buildWorkBoard(tasks []board.Task, isStale func(board.Task) bool) *WorkBoar
 			item.QueueStatus = queueStatus(task, prerequisite.Reason)
 			out.QueueCounts[item.QueueStatus]++
 			switch item.QueueStatus {
-			case "ready", "manual":
+			case "ready":
 				item.BlockedReason, item.BlockedDetail = "", ""
 			case "approval", "dependency":
 				item.BlockedReason, item.BlockedDetail = prerequisite.Reason, prerequisite.Detail
@@ -69,14 +73,20 @@ func buildWorkBoard(tasks []board.Task, isStale func(board.Task) bool) *WorkBoar
 	return out
 }
 
-func workSection(state string) string {
-	switch state {
+func workSection(task board.Task) string {
+	switch task.State {
 	case "working":
 		return "progress"
 	case "failed", "rejected":
 		return "failed"
 	case "submitted":
-		return "queue"
+		if task.NeedsOutcomeReconciliation() {
+			return "attention"
+		}
+		if task.AwaitingAssignment() {
+			return "queue"
+		}
+		return ""
 	case "completed", "canceled":
 		return "done"
 	default:
@@ -85,9 +95,6 @@ func workSection(state string) string {
 }
 
 func queueStatus(task board.Task, prerequisite string) string {
-	if task.Queue == nil || task.Job != nil || task.Queue.DispatchCount > 0 {
-		return "manual"
-	}
 	switch prerequisite {
 	case board.ReasonAwaitingApproval:
 		return "approval"

@@ -4,12 +4,12 @@ window.monitorWorkBoard = (() => {
     ["progress", "진행 중", "진행 중인 작업이 없습니다."],
     ["attention", "입력 필요", "입력이 필요한 작업이 없습니다."],
     ["failed", "실패", "실패한 작업이 없습니다."],
-    ["queue", "대기", "이 조건의 대기 작업이 없습니다."],
+    ["queue", "배정 대기", "배정 대기 중인 작업이 없습니다."],
     ["done", "완료·취소", "완료하거나 취소한 작업이 없습니다."],
   ];
   const queueLabels = {
     ready: "배정 준비", approval: "승인 대기", dependency: "선행 작업",
-    blocked: "배정 제약", manual: "수동 대기",
+    blocked: "배정 제약",
   };
   const blockerLabels = {
     waiting_dependency: "선행 작업 완료 대기", dependency_blocked: "선행 작업 오류",
@@ -150,7 +150,7 @@ window.monitorWorkBoard = (() => {
   }
 
   function taskButton(task, snapshot, { esc, label, tone, time, fullTime, canCancel }) {
-    const state = task.stale ? "stale" : task.state;
+    const state = task.outcome_pending ? "input-required" : task.stale ? "stale" : task.state;
     const age = ageLabel(task.stale ? task.updated_at : task.created_at, snapshot.generated_at);
     const suffix = task.stale ? "미갱신" : task.state === "submitted" ? "대기" : "경과";
     const stamp = canCancel(task) && age ? `${age} ${suffix}` : time(task.updated_at);
@@ -159,7 +159,7 @@ window.monitorWorkBoard = (() => {
       <span class="task-top"><strong>${esc(task.assignee || "미배정")}</strong>
         <span class="task-time mono" title="${esc(dates)}">${esc(stamp)}</span></span>
       <span class="task-meta mono">${esc([task.issue_ref, task.task_id].filter(Boolean).join(" · "))}</span>
-      <span class="task-state ${tone(state)}">${esc(queueHint(task) || label(state))}</span>
+      <span class="task-state ${tone(state)}">${esc(queueHint(task) || (task.outcome_pending ? "종료 결과 확인" : label(state)))}</span>
     </button>`;
   }
 

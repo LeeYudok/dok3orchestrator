@@ -91,9 +91,6 @@ func (b *Board) ClaimQueuedTasks(req QueueClaimRequest, pick QueuePicker) (Queue
 		dirty := false
 		for _, idx := range sortedQueueCandidates(st.Tasks) {
 			t := &st.Tasks[idx]
-			if t.Job != nil || t.Queue.DispatchCount > 0 {
-				continue // 이미 배정된 작업은 중복 배정하지 않는다
-			}
 			claimed, changed, err := evaluateQueuedCandidate(st, t, byID, evalCtx, req, pick, now)
 			if err != nil {
 				return err
@@ -174,7 +171,7 @@ func newQueueEvalContext(st *boardState, cfg poolConfig, families map[string]str
 func sortedQueueCandidates(tasks []Task) []int {
 	var idx []int
 	for i := range tasks {
-		if tasks[i].State == "submitted" && tasks[i].Queue != nil {
+		if tasks[i].AwaitingAssignment() {
 			idx = append(idx, i)
 		}
 	}

@@ -14,7 +14,7 @@ import (
 func TestWorkBoardSnapshotIsOptInAndProtected(t *testing.T) {
 	t.Setenv("A2A_AGENTS_FILE", filepath.Join(t.TempDir(), "agents.json"))
 	store := board.New(filepath.Join(t.TempDir(), "board.json"))
-	if _, err := store.UpsertTask("user", "codex", "private detail", "submitted", "", ""); err != nil {
+	if _, err := store.SendMessage("user", "codex", "private detail", "sync", ""); err != nil {
 		t.Fatal(err)
 	}
 	handler := RequireToken("test-token", NewMux(&dispatch.Dispatcher{Board: store}))
@@ -26,7 +26,7 @@ func TestWorkBoardSnapshotIsOptInAndProtected(t *testing.T) {
 	}{
 		{"?view=v1", false, http.StatusUnauthorized, false},
 		{"", true, http.StatusOK, false},
-		{"?view=v1&queue=manual", true, http.StatusOK, true},
+		{"?view=v1", true, http.StatusOK, true},
 		{"", true, http.StatusOK, false},
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/monitor/snapshot"+tc.query, nil)
@@ -37,7 +37,7 @@ func TestWorkBoardSnapshotIsOptInAndProtected(t *testing.T) {
 		handler.ServeHTTP(rec, req)
 		body := rec.Body.String()
 		if rec.Code != tc.status || strings.Contains(body, `"work_board"`) != tc.workBoard ||
-			strings.Contains(body, "private detail") {
+			strings.Contains(body, "private detail") || (tc.workBoard && !strings.Contains(body, `"queue":{"total":0`)) {
 			t.Fatalf("query %q returned %d: %s", tc.query, rec.Code, body)
 		}
 	}
