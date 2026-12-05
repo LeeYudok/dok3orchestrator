@@ -45,6 +45,22 @@ func (t Task) NeedsOutcomeReconciliation() bool {
 	return t.State == "submitted" && t.Job != nil && t.Job.Phase == JobDone
 }
 
+func validateTaskStateUpdate(task Task, state string) error {
+	if state == task.State {
+		return nil
+	}
+	if task.Resolution != nil {
+		return fmt.Errorf("종결 기록이 있는 작업은 상태를 바꿀 수 없습니다")
+	}
+	if task.NeedsOutcomeReconciliation() {
+		return fmt.Errorf("종료 결과가 누락된 작업은 사유와 근거를 남겨 종결해야 합니다")
+	}
+	if terminalState(task.State) && task.Job != nil && task.Job.Phase == JobDone && !terminalState(state) {
+		return fmt.Errorf("실행이 끝난 작업은 진행 상태로 되돌릴 수 없습니다")
+	}
+	return nil
+}
+
 // ResolveTask records the operator outcome for input-required tasks and stopped jobs
 // with a missing outcome. The job error, checkpoint and messages remain available.
 func (b *Board) ResolveTask(taskID string, resolution TaskResolution) (Task, error) {
@@ -101,7 +117,7 @@ func validateResolutionSuccessor(tasks []Task, sourceID, nextID string) error {
 		return nil
 	}
 	idx := findTask(tasks, nextID)
-	if sourceID == nextID || idx < 0 || (tasks[idx].State != "submitted" && tasks[idx].State != "working") {
+	if sourceID == nextID || idx < 0 || (!tasks[idx].AwaitingAssignment() && tasks[idx].State != "working") {
 		return fmt.Errorf("이어받을 작업은 별도의 대기 또는 진행 중 작업이어야 합니다")
 	}
 	return nil

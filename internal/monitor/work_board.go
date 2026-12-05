@@ -27,9 +27,8 @@ type WorkSection struct {
 // WorkTask adds a queue classification to the safe task representation.
 type WorkTask struct {
 	Task
-	QueueStatus    string `json:"queue_status,omitempty"`
-	Stale          bool   `json:"stale,omitempty"`
-	OutcomePending bool   `json:"outcome_pending,omitempty"`
+	QueueStatus string `json:"queue_status,omitempty"`
+	Stale       bool   `json:"stale,omitempty"`
 }
 
 func buildWorkBoard(tasks []board.Task, isStale func(board.Task) bool) *WorkBoard {
@@ -44,7 +43,8 @@ func buildWorkBoard(tasks []board.Task, isStale func(board.Task) bool) *WorkBoar
 		if section == "" {
 			continue
 		}
-		item := WorkTask{Task: buildTask(task), OutcomePending: task.NeedsOutcomeReconciliation()}
+		item := WorkTask{Task: buildTask(task)}
+		item.OutcomePending = task.NeedsOutcomeReconciliation()
 		if isStale != nil && isStale(task) {
 			item.Stale = true
 			out.Stale++
@@ -83,7 +83,7 @@ func workSection(task board.Task) string {
 		if task.NeedsOutcomeReconciliation() {
 			return "attention"
 		}
-		if task.Queue != nil {
+		if task.AwaitingAssignment() {
 			return "queue"
 		}
 		return ""

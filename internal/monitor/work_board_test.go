@@ -56,9 +56,22 @@ func TestWorkBoardQueueReadinessUsesCurrentPrerequisites(t *testing.T) {
 		}},
 		{TaskID: "capacity", State: "submitted", Queue: &board.TaskQueue{Approved: true, BlockedReason: board.ReasonPoolFull}},
 		{TaskID: "message", State: "submitted"},
+		{TaskID: "has-execution", State: "submitted", Queue: &board.TaskQueue{Approved: true}, Job: &board.TaskJob{Phase: board.JobRunning}},
+		{TaskID: "already-assigned", State: "submitted", Queue: &board.TaskQueue{Approved: true, DispatchCount: 1}},
 		{TaskID: "missing-outcome", State: "submitted", Job: &board.TaskJob{Phase: board.JobDone}},
 	}
-	full := buildWorkBoard(tasks, nil)
+	snapshot := build(board.Snapshot{Tasks: tasks}, nil, time.Now(), 0, func(board.Task) bool { return false })
+	for _, task := range snapshot.Tasks {
+		switch task.TaskID {
+		case "message", "has-execution", "already-assigned":
+			t.Errorf("unexpected recent v1 task: %+v", task)
+		case "missing-outcome":
+			if !task.OutcomePending {
+				t.Errorf("recent task is missing its outcome flag: %+v", task)
+			}
+		}
+	}
+	full := snapshot.WorkBoard
 	for _, key := range []string{"ready", "approval", "dependency", "blocked"} {
 		if full.QueueCounts[key] != 1 {
 			t.Errorf("queue counts = %+v", full.QueueCounts)

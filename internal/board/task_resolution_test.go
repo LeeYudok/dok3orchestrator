@@ -58,6 +58,12 @@ func TestResolveTaskRequiresOutcomeForStoppedSubmittedJob(t *testing.T) {
 				if _, err := b.CancelActiveTask(task.TaskID); err == nil {
 					t.Fatal("canceled a stopped job without recording evidence")
 				}
+				if _, err := b.UpsertTask("", "", "", "completed", task.TaskID, ""); err == nil {
+					t.Fatal("updated a stopped job without recording evidence")
+				}
+				if _, err := b.SendMessage("agy", "codex", "status", "reply", task.TaskID); err != nil {
+					t.Fatalf("could not record a message for the stopped job: %v", err)
+				}
 			}
 			done, err := b.ResolveTask(task.TaskID, proof)
 			if tc.job == nil {
@@ -79,12 +85,23 @@ func TestResolveTaskRequiresValidSuccessor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := b.UpsertTask("user", "codex", "follow-up", "submitted", "", "")
+	next, err := b.EnqueueTask("user", "follow-up", TaskQueue{Prompt: "Finish the follow-up"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	input := TaskResolution{Outcome: "handed-off", Reason: "New owner", Evidence: "Progress checkpoint", ResolvedBy: "user"}
-	for _, invalid := range []string{"", source.TaskID, "missing"} {
+	message, err := b.SendMessage("codex", "agy", "status", "sync", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := b.UpsertTask("codex", "agy", "stopped", "submitted", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.UpdateTaskJob(stopped.TaskID, &TaskJob{Phase: JobDone}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{"", source.TaskID, "missing", message.TaskID, stopped.TaskID} {
 		input.NextTaskID = invalid
 		if _, err := b.ResolveTask(source.TaskID, input); err == nil {
 			t.Errorf("accepted successor %q", invalid)
