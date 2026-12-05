@@ -94,6 +94,7 @@
     snapshot = undefined;
     clearDetails();
     window.monitorMarkdown.clear();
+    window.monitorTaskResolution.clear();
     cancelSelection = [];
     if (cancelDialog.open) cancelDialog.close();
     v1?.render(null);
@@ -267,6 +268,12 @@
     setConnection("loading", "목록 갱신 중");
     $("abortBtn").disabled = true;
     refresh({ replace: true });
+  });
+  window.monitorTaskResolution.bind(async (taskId, resolution) => {
+    if ($("connection").dataset.state !== "ready") throw new Error("현재 작업 상태를 먼저 갱신하세요.");
+    const result = await rpc("a2a_task_status", { task_id: taskId, resolution });
+    if (selectedId === taskId) renderMonitorDetail($("detailBox"), result, taskId, format, v1);
+    await refresh({ replace: true });
   });
   $("refreshBtn").onclick = () => { showError(); refresh({ replace: true }); };
   $("tokenToggleBtn").onclick = () => {

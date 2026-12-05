@@ -143,7 +143,7 @@ func (d *Dispatcher) sendAuthenticatedMessage(ctx context.Context, agentID strin
 }
 
 func (d *Dispatcher) callAuthenticatedTaskStatus(ctx context.Context, agentID string, args map[string]any) (any, error) {
-	if boolArg(args, "active_only", false) {
+	if _, resolve := args["resolution"]; resolve || boolArg(args, "active_only", false) {
 		return nil, ErrToolForbidden
 	}
 	taskID, validTask := optionalString(args, "task_id")

@@ -204,3 +204,18 @@ button:disabled { opacity: .54; cursor: default; }
 .markdown-body pre { background: var(--bg); padding: 10px; border-radius: 6px; }
 .markdown-body td, .markdown-body th { padding: 6px 8px; text-align: start; border: 1px solid var(--line); }
 .markdown-body table { border-collapse: collapse; }
+
+.resolution-dialog form { display: grid; gap: 12px; }
+.resolution-dialog label { display: grid; gap: 4px; }
+.resolution-dialog :is(select, input:not([type]), textarea) {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+.resolution-dialog p.error { margin: 0; }
+.resolution-actions { display: flex; gap: 8px; justify-content: flex-end; }

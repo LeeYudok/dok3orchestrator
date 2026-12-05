@@ -133,6 +133,17 @@ claude mcp add dok3orchestrator \
 
 The default dashboard (`/`, `/ui`, and `/v1/ui`) shows full counts for running, input required, failed, and queued tasks. Select a count to jump to its paginated list. The queue lists the oldest tasks first and filters by assignment readiness, approval, dependency, or other constraints. Completed and canceled tasks, the coordinator topology, and the timeline start collapsed. The history can be filtered by outcome. In task details, the prompt opens in a Markdown viewer with an expandable source view. The v1 dashboard flags running tasks whose last update exceeds the stale threshold. Bulk cancel applies to the queued and running tasks shown on the board. The dashboard asks for confirmation, and the server checks each task’s current state before canceling it. The v1 board is available through the authenticated `/monitor/snapshot?view=v1` response.
 
+### Resolve interrupted work
+
+After checking the outcome, open an input-required task in v1 and choose **종결 또는 인계**. Enter a reason and evidence, such as the URL of a merged PR. The board records the disposition and keeps the execution error and instructions in the task details.
+
+```sh
+dok3orchestrator status --task-id task-123 --resolve completed \
+  --reason "Implemented in a follow-up PR" --evidence "Merged PR #42"
+```
+
+Use `--resolve canceled` for a superseded task. To hand off remaining work, delegate a replacement using the current task's instructions and checkpoint, then use `--resolve handed-off --next-task-id task-456` to link its queued or running task. This closes the original task as canceled with a handoff record. The v1 action requires an operator credential. In legacy HTTP mode, use the configured privileged write token. The local operator CLI also supports this action.
+
 ### Task-Specific Git Worktrees, Groups & Checkpoints
 
 - **Worktree isolation**: Pass `worktree_base` (CLI `-worktree`) to run a task in a dedicated checkout under `worktrees/` beside the board file. Uncommitted changes stay in the source checkout.
