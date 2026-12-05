@@ -2,9 +2,8 @@ package dispatch
 
 import "github.com/LeeYudok/dok3orchestrator/internal/board"
 
-func (d *Dispatcher) handleModeRejection(r *jobRun, job board.TaskJob, res jobTurn, cause error) turnOutcome {
+func (d *Dispatcher) handleModeFailure(r *jobRun, job board.TaskJob, res jobTurn, reason string) turnOutcome {
 	mode := acpModeFor(job, readOnlyJob(job))
-	reason := cause.Error()
 	if d.failOverWithMode(r, reason, "", mode) {
 		return turnOutcome{}
 	}

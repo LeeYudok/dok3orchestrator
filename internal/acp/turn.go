@@ -16,6 +16,9 @@ import (
 // ErrModeRejected indicates the worker cannot apply the required session mode.
 var ErrModeRejected = errors.New("ACP 실행 모드 거절")
 
+// ErrModeRPC identifies a mode-setting RPC failure that can be retried.
+var ErrModeRPC = errors.New("ACP 실행 모드 요청 실패")
+
 // runPromptTurn 은 turnMu 를 잡고 턴을 실행한다. onSession 은 턴을 예약한 직후(프롬프트 전송 전) 호출된다.
 // 취소는 턴 세대 단위로 기록되어, 전송 전 취소는 프롬프트를 보내지 않고 cancelled 로 끝난다(#58·#59).
 func (w *worker) runPromptTurn(ctx context.Context, promptText string, reused bool, mode, model string, onSession func(string)) (TurnResult, error) {
@@ -248,7 +251,12 @@ func (w *worker) applyModeLocked(modeID string) error {
 	}
 	var rejected *rpcError
 	if errors.As(err, &rejected) {
-		return fmt.Errorf("%w: %w", ErrModeRejected, err)
+		switch rejected.Code {
+		case -32601, -32602: // method not found or invalid params
+			return fmt.Errorf("%w: %w", ErrModeRejected, err)
+		default:
+			return fmt.Errorf("%w: %w", ErrModeRPC, err)
+		}
 	}
 	return err
 }

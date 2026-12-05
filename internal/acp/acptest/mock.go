@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -63,7 +64,7 @@ func ListOnly(t testing.TB) {
 	t.Setenv(envListOnly, "1")
 }
 
-// TestMode makes the mock advertise a single auto mode or reject session/set_mode.
+// TestMode exercises advertised modes, invalid mode parameters, and internal errors.
 func TestMode(t testing.TB, behavior string) {
 	t.Setenv(envModeTest, behavior)
 }
@@ -140,9 +141,11 @@ func handle(sc *bufio.Scanner, out io.Writer, req request) {
 		fmt.Fprintln(out, `{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"REPLAY_OLD_NOISE"}}}}`)
 		writeLoadedSession(out, req)
 	case "session/set_mode", "session/set_config_option", "session/set_model", "session/close":
-		if req.Method == "session/set_mode" && os.Getenv(envModeTest) == "reject" {
-			fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"error":{"code":-32603,"message":"Internal error"}}`+"\n", *req.ID)
-			return
+		if req.Method == "session/set_mode" {
+			if code, err := strconv.Atoi(os.Getenv(envModeTest)); err == nil {
+				fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"error":{"code":%d,"message":"mode setup failed"}}`+"\n", *req.ID, code)
+				return
+			}
 		}
 		fmt.Fprintf(out, `{"jsonrpc":"2.0","id":%d,"result":{}}`+"\n", *req.ID)
 	case "session/prompt":

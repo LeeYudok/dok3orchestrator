@@ -11,10 +11,17 @@ import (
 	"github.com/LeeYudok/dok3orchestrator/internal/board"
 )
 
-func TestModeRejectionDoesNotRetryOrPrompt(t *testing.T) {
-	for _, behavior := range []string{"auto-only", "reject"} {
-		t.Run(behavior, func(t *testing.T) {
-			acptest.TestMode(t, behavior)
+func TestModeFailureRetriesOnlyUncertainRejections(t *testing.T) {
+	for _, tc := range []struct {
+		behavior, reason   string
+		attempts, requests int
+	}{
+		{"auto-only", "ACP 실행 모드 거절", 1, 0},
+		{"-32602", "ACP 실행 모드 거절", 1, 1},
+		{"-32603", "ACP 실행 모드 요청 실패", 3, 3},
+	} {
+		t.Run(tc.behavior, func(t *testing.T) {
+			acptest.TestMode(t, tc.behavior)
 			path := filepath.Join(t.TempDir(), "methods")
 			acptest.LogMethods(t, path)
 			d := newTestDispatcher(t, newMockPool(t))
@@ -25,20 +32,26 @@ func TestModeRejectionDoesNotRetryOrPrompt(t *testing.T) {
 				t.Fatal(err)
 			}
 			task := mustTask(t, d, raw.(AgyDelegateResult).TaskID)
-			if task.State != "input-required" || task.Job.Phase != board.JobInterrupted || task.Job.Attempts != 1 ||
-				!strings.Contains(task.Job.LastError, "ACP 실행 모드 거절") {
+			if task.State != "input-required" || task.Job.Phase != board.JobInterrupted || task.Job.Attempts != tc.attempts ||
+				!strings.Contains(task.Job.LastError, tc.reason) {
 				t.Fatalf("rejected mode was not recorded: %+v", task.Job)
 			}
 			methods := readMethodLog(t, path)
-			if slices.Contains(methods, "session/prompt") || slices.Contains(methods, "session/set_mode") != (behavior == "reject") {
+			modeRequests := 0
+			for _, method := range methods {
+				if method == "session/set_mode" {
+					modeRequests++
+				}
+			}
+			if slices.Contains(methods, "session/prompt") || modeRequests != tc.requests {
 				t.Fatalf("unexpected requests: %v", methods)
 			}
 		})
 	}
 }
 
-func TestPlanModeRejectionFallsBackReadOnly(t *testing.T) {
-	acptest.TestMode(t, "reject")
+func TestPlanModeFailureFallsBackReadOnly(t *testing.T) {
+	acptest.TestMode(t, "-32603")
 	writeFakeCodexScript(t, `case " $* " in
   *" -s read-only "*) ;;
   *) exit 1 ;;

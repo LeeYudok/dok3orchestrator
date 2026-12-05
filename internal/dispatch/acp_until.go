@@ -122,7 +122,7 @@ func (d *Dispatcher) turnError(ctx context.Context, r *jobRun, job board.TaskJob
 	case isQuotaError(err):
 		return d.handleQuota(r, job, res, err)
 	case errors.Is(err, acp.ErrModeRejected):
-		return d.handleModeRejection(r, job, res, err)
+		return d.handleModeFailure(r, job, res, err.Error())
 	case job.Attempts < job.MaxAttempts:
 		_, _ = d.Board.UpdateOwnedJob(r.t.taskID, runnerID, func(t *board.Task) error {
 			t.Job.LastError = "재시도 예정: " + err.Error()
@@ -139,6 +139,9 @@ func (d *Dispatcher) turnError(ctx context.Context, r *jobRun, job board.TaskJob
 		return turnOutcome{}
 	}
 	reason := fmt.Sprintf("실행 오류로 시도 %d/%d 회를 모두 씀: %v", job.Attempts, job.MaxAttempts, err)
+	if errors.Is(err, acp.ErrModeRPC) {
+		return d.handleModeFailure(r, job, res, reason)
+	}
 	oc := d.exhaustJob(r, job, res, "failed", reason)
 	if oc.err != nil {
 		oc.err = err
