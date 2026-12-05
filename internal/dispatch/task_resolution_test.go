@@ -26,3 +26,23 @@ func TestTaskResolutionRequiresOperatorInStrictMode(t *testing.T) {
 		t.Fatalf("unexpected operator resolution: %+v", raw)
 	}
 }
+
+func TestParticipantCannotReopenResolvedTask(t *testing.T) {
+	d := newAuthorizationDispatcher(t)
+	task, err := d.Board.UpsertTask("codex", "codex", "test", "input-required", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := board.TaskResolution{Outcome: "completed", Reason: "Externally finished", Evidence: "Merged change", ResolvedBy: "user"}
+	if _, err := d.Board.ResolveInputRequired(task.TaskID, proof); err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]any{"task_id": task.TaskID, "state": "working"}
+	if _, err := d.CallTool(strictAgentContext("codex"), "a2a_task_status", args); err == nil {
+		t.Fatal("participant reopened an operator-resolved task")
+	}
+	got, err := d.Board.GetTask(task.TaskID)
+	if err != nil || got.State != "completed" || got.Resolution == nil {
+		t.Fatalf("resolution changed: %+v, %v", got, err)
+	}
+}

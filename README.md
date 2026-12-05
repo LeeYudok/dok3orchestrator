@@ -142,7 +142,7 @@ dok3orchestrator status --task-id task-123 --resolve completed \
   --reason "Implemented in a follow-up PR" --evidence "Merged PR #42"
 ```
 
-Use `--resolve canceled` for a superseded task. To hand off remaining work, delegate a replacement using the current task's instructions and checkpoint, then use `--resolve handed-off --next-task-id task-456` to link its queued or running task. This closes the original task as canceled with a handoff record. Strict authentication requires an operator credential.
+Use `--resolve canceled` for a superseded task. To hand off remaining work, delegate a replacement using the current task's instructions and checkpoint, then use `--resolve handed-off --next-task-id task-456` to link its queued or running task. This closes the original task as canceled with a handoff record. The v1 action requires an operator credential. In legacy HTTP mode, use the configured privileged write token. The local operator CLI also supports this action.
 
 ### Task-Specific Git Worktrees, Groups & Checkpoints
 

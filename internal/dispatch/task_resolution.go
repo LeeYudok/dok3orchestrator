@@ -10,14 +10,8 @@ import (
 
 func (d *Dispatcher) callTaskResolution(ctx context.Context, args map[string]any) (any, error) {
 	actor := d.PrivilegedActor(ctx)
-	if actor == "" {
-		actor = d.Caller
-		if actor == "" {
-			actor = agents.User
-		}
-	}
 	if actor != agents.User {
-		return nil, ErrToolForbidden
+		return nil, fmt.Errorf("종결 처리에는 운영자 권한이 필요합니다: %w", ErrToolForbidden)
 	}
 	taskID := strArg(args, "task_id", "")
 	data, _ := args["resolution"].(map[string]any)

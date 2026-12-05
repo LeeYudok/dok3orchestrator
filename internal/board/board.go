@@ -144,6 +144,9 @@ func upsertTaskInState(st *boardState, creator, assignee, title, state, taskID, 
 			continue
 		}
 		if state != "" {
+			if st.Tasks[i].Resolution != nil && st.Tasks[i].State != state {
+				return Task{}, fmt.Errorf("종결 기록이 있는 작업은 상태를 바꿀 수 없습니다")
+			}
 			st.Tasks[i].State = state
 			if j := st.Tasks[i].Job; j != nil && terminalState(state) {
 				j.Phase = JobDone

@@ -120,6 +120,9 @@ func runTaskStatusCmd(ctx context.Context, d *dispatch.Dispatcher, rest []string
 		"limit":      float64(*limit),
 	}
 	if *resolve != "" {
+		if d.PoolActor == "" {
+			ctx = dispatch.WithPrivilegedActor(ctx, "user")
+		}
 		args["resolution"] = map[string]any{
 			"outcome": *resolve, "reason": *reason, "evidence": *evidence, "next_task_id": *next,
 		}

@@ -23,6 +23,9 @@ func TestResolveInputRequiredPreservesExecutionRecord(t *testing.T) {
 		done.Job.Prompt != "# Instructions" || done.Resolution == nil || done.Resolution.Evidence != input.Evidence {
 		t.Fatalf("unexpected resolved task: %+v", done)
 	}
+	if _, err := b.UpsertTask("", "", "", "working", task.TaskID, ""); err == nil {
+		t.Fatal("ordinary state update reopened a resolved task")
+	}
 	retried, err := b.ResolveInputRequired(task.TaskID, input)
 	if err != nil || retried.Resolution.ResolvedAt != done.Resolution.ResolvedAt {
 		t.Fatalf("repeat changed the resolution: %+v, %v", retried, err)
