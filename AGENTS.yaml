@@ -119,6 +119,7 @@ commands:
   run:
     mcp: 'dok3orchestrator mcp'
     serve_a2a: 'dok3orchestrator serve-a2a -addr 127.0.0.1:8765 -recover-interval 30s'
+    resolve_interrupted: 'dok3orchestrator status --task-id <id> --resolve <completed|canceled|handed-off> --reason <reason> --evidence <evidence>'
     resident_install: 'scripts/launchd-serve-a2a.sh install'
     resident_status: 'scripts/launchd-serve-a2a.sh status'
     resident_restart: 'launchctl kickstart -k gui/$(id -u)/com.doksam.dok3orchestrator.serve-a2a'

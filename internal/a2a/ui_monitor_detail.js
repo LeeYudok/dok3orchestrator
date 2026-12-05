@@ -24,6 +24,8 @@ function renderMonitorDetail(root, result, taskId, { esc, label, canCancel, time
     ${block("대체 에이전트", (job.fallback || []).join(" → "))}
     ${block("최근 오류", job.last_error)}
     ${block("완료 보고", reply?.content || reply?.body)}
+    ${window.monitorTaskResolution.history(task.resolution, esc, fullTime)}
+    ${task.state === "input-required" ? `<button type="button" data-resolve-task="${esc(taskId)}">종결 또는 인계</button>` : ""}
     ${v1.messages(job, messages, { esc, time })}
     ${canCancel(task) ? '<button class="danger" id="cancelOneBtn" type="button">이 작업 취소</button>' : ""}`;
   if (historyOpen) rest.querySelector(".v1-messages").open = true;

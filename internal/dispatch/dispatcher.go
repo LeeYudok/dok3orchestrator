@@ -219,6 +219,9 @@ func (d *Dispatcher) callTool(ctx context.Context, name string, args map[string]
 	case "a2a_receive_messages":
 		return d.callReceiveMessages(args)
 	case "a2a_task_status":
+		if _, resolve := args["resolution"]; resolve {
+			return d.callTaskResolution(ctx, args)
+		}
 		return d.callTaskStatus(args)
 	case "a2a_task_queue":
 		return d.callTaskQueue(ctx, args)

@@ -42,6 +42,9 @@ var markdownLicense []byte
 //go:embed ui_markdown.js
 var uiMarkdownScript []byte
 
+//go:embed ui_task_resolution.js
+var uiTaskResolution []byte
+
 //go:embed ui_monitor_detail.js
 var uiMonitorDetails []byte
 
@@ -51,7 +54,7 @@ func assembleMonitor() []byte {
 	page := bytes.Replace(uiMonitorTemplate, []byte("<!-- MONITOR_EXT -->"), uiV1Insights, 1)
 	style := bytes.Join([][]byte{uiMonitorStyle, uiV1Style}, []byte("\n"))
 	notice := append([]byte("// "), bytes.ReplaceAll(markdownLicense, []byte("\n"), []byte("\n// "))...)
-	script := bytes.Join([][]byte{notice, markdownBrowser, uiMarkdownScript, uiV1Script, uiMonitorDetails, uiWorkBoardScript, uiMonitorScript}, []byte("\n"))
+	script := bytes.Join([][]byte{notice, markdownBrowser, uiMarkdownScript, uiV1Script, uiMonitorDetails, uiTaskResolution, uiWorkBoardScript, uiMonitorScript}, []byte("\n"))
 	page = bytes.Replace(page, []byte("/* MONITOR_STYLE */"), style, 1)
 	return bytes.Replace(page, []byte("/* MONITOR_SCRIPT */"), script, 1)
 }

@@ -81,6 +81,34 @@
     </div>
     <article id="markdownDocument" class="markdown-body" aria-label="작업 지시 본문" tabindex="0"></article>
   </dialog>
+  <dialog id="resolutionDialog" class="cancel-dialog resolution-dialog" aria-labelledby="resolutionHeading">
+    <h2 id="resolutionHeading">작업 종결</h2>
+    <p id="resolutionTask" class="muted mono"></p>
+    <form id="resolutionForm">
+      <label>처리 방식
+        <select id="resolutionOutcome" name="outcome" required autofocus>
+          <option value="">선택</option>
+          <option value="completed">완료</option>
+          <option value="canceled">취소</option>
+          <option value="handed-off">이어받기 연결</option>
+        </select>
+      </label>
+      <label id="resolutionSuccessor" hidden>이어받을 작업 ID
+        <input name="next_task_id" maxlength="120" />
+      </label>
+      <label>종결 사유
+        <input name="reason" required maxlength="500" />
+      </label>
+      <label>근거
+        <textarea name="evidence" required maxlength="1000" rows="3" placeholder="확인한 이슈·PR 주소 또는 검증 결과"></textarea>
+      </label>
+      <p id="resolutionError" class="error" role="alert" hidden></p>
+      <div class="resolution-actions">
+        <button id="dismissResolution" type="button">돌아가기</button>
+        <button id="saveResolution" type="submit">종결 기록</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="cancelDialog" class="cancel-dialog" aria-labelledby="cancelHeading" aria-describedby="cancelQuestion">
     <h2 id="cancelHeading">작업 취소 확인</h2>
     <p id="cancelQuestion"></p>

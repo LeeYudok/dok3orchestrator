@@ -86,7 +86,7 @@ func hasTaskStatusFlags(args []string) bool {
 		}
 		name, _, _ := strings.Cut(trimmed, "=")
 		switch name {
-		case "mine", "creator", "assignee", "state", "from", "limit", "task-id":
+		case "mine", "creator", "assignee", "state", "from", "limit", "task-id", "resolve":
 			return true
 		}
 	}
@@ -102,6 +102,10 @@ func runTaskStatusCmd(ctx context.Context, d *dispatch.Dispatcher, rest []string
 	state := fs.String("state", "", "상태 필터 (working|suspended|completed|input-required|failed|canceled|active)")
 	from := fs.String("from", "", "호출자 ID (기본: A2A_AGENT_ID 또는 user)")
 	taskID := fs.String("task-id", "", "특정 태스크 ID 상세 조회")
+	resolve := fs.String("resolve", "", "입력 필요 태스크 종결 (completed|canceled|handed-off)")
+	reason := fs.String("reason", "", "종결 사유")
+	evidence := fs.String("evidence", "", "확인한 이슈·PR URL 또는 검증 근거")
+	next := fs.String("next-task-id", "", "인계 시 이어받을 작업 ID")
 	limit := fs.Int("limit", 20, "최대 출력 건수 (1~200)")
 	if err := fs.Parse(rest); err != nil {
 		return err
@@ -114,6 +118,13 @@ func runTaskStatusCmd(ctx context.Context, d *dispatch.Dispatcher, rest []string
 		"from_agent": *from,
 		"task_id":    *taskID,
 		"limit":      float64(*limit),
+	}
+	if *resolve != "" {
+		args["resolution"] = map[string]any{
+			"outcome": *resolve, "reason": *reason, "evidence": *evidence, "next_task_id": *next,
+		}
+	} else if *reason != "" || *evidence != "" || *next != "" {
+		return fmt.Errorf("종결 근거를 남기려면 --resolve를 지정해야 합니다")
 	}
 	cmdCtx, cancel := context.WithTimeout(ctx, defaultCommandTimeout)
 	defer cancel()
