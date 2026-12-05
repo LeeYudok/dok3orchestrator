@@ -23,7 +23,7 @@ func (d *Dispatcher) callTaskResolution(ctx context.Context, args map[string]any
 		Evidence: strArg(data, "evidence", ""), NextTaskID: strArg(data, "next_task_id", ""),
 		ResolvedBy: actor,
 	}
-	task, err := d.Board.ResolveInputRequired(taskID, resolution)
+	task, err := d.Board.ResolveTask(taskID, resolution)
 	if err != nil {
 		return nil, err
 	}

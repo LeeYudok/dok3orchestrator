@@ -89,6 +89,8 @@ dok3orchestrator ask-claude -s review "检查最近提交是否遗漏错误包�
 - `a2a_task_status({"task_id": "task-..."})`：检查 `completed` / `failed` 状态。
 - `a2a_receive_messages({"agent_id": "codex"})`：读取发回自己收件箱的 `reply` 消息。
 
+v1（`/v1/ui`）的等待分配列表统计已登记到调度器的待分配任务。看板消息可在收件箱和任务详情中查看。执行结束但结果缺失的任务会显示在需要输入的栏目中。运维人员可填写理由和依据，结束任务或关联后续任务。
+
 ### 执行器能力对比
 
 | `executor.type` | 示例 | 多轮对话与恢复 | 只读沙箱 | 异常退出恢复 |

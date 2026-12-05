@@ -102,7 +102,7 @@ func runTaskStatusCmd(ctx context.Context, d *dispatch.Dispatcher, rest []string
 	state := fs.String("state", "", "상태 필터 (working|suspended|completed|input-required|failed|canceled|active)")
 	from := fs.String("from", "", "호출자 ID (기본: A2A_AGENT_ID 또는 user)")
 	taskID := fs.String("task-id", "", "특정 태스크 ID 상세 조회")
-	resolve := fs.String("resolve", "", "입력 필요 태스크 종결 (completed|canceled|handed-off)")
+	resolve := fs.String("resolve", "", "입력 필요 또는 종료 결과 누락 작업 종결 (completed|canceled|handed-off)")
 	reason := fs.String("reason", "", "종결 사유")
 	evidence := fs.String("evidence", "", "확인한 이슈·PR URL 또는 검증 근거")
 	next := fs.String("next-task-id", "", "인계 시 이어받을 작업 ID")

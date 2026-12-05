@@ -195,6 +195,9 @@ func (b *Board) updateTask(creator, assignee, title, state, taskID, sessionRef s
 			if i < 0 || (st.Tasks[i].State != "submitted" && st.Tasks[i].State != "working") {
 				return fmt.Errorf("대기 또는 진행 중인 작업만 취소할 수 있습니다")
 			}
+			if st.Tasks[i].NeedsOutcomeReconciliation() {
+				return fmt.Errorf("종료 결과가 누락된 작업은 사유와 근거를 남겨 종결해야 합니다")
+			}
 		}
 		t, err := upsertTaskInState(&st, creator, assignee, title, state, taskID, sessionRef, nowSeconds())
 		if err != nil {

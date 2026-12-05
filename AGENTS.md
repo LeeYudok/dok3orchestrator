@@ -30,6 +30,8 @@
 
 새 기능은 책임이 맞는 패키지에 넣는다. 맞는 패키지가 없으면 새 패키지를 만든다. 루트에 `.go` 파일을 두지 않는다.
 
+v1의 배정 대기는 스케줄러에 등록된 `submitted` 작업을 센다. 실행 단계가 `done`인 채 `submitted`에 남으면 입력 필요에 표시한다.
+
 ## 명령
 
 ```sh
@@ -169,7 +171,7 @@ scripts/check-agents-yaml.sh   # AGENTS.yaml 검증(python3 + PyYAML)
 
 ### 작업 관리: 끝까지 실행·대체 에이전트·재시작 복구
 
-- GitHub에서 이미 처리된 일을 확인하면 v1 작업 상세의 **종결 또는 인계** 또는 `status --task-id … --resolve completed|canceled|handed-off`로 `input-required` 작업을 정리한다. 운영자 자격으로 사유와 근거를 남긴다. 남은 일을 인계할 때는 먼저 별도 작업을 위임하고 `--next-task-id`로 연결한다. 기존 작업 지시·오류·체크포인트를 보존한다.
+- GitHub에서 이미 처리된 일을 확인하면 v1 작업 상세의 **종결 또는 인계** 또는 `status --task-id … --resolve completed|canceled|handed-off`로 `input-required` 작업과 실행 종료 결과가 누락된 작업을 정리한다. 운영자 자격으로 사유와 근거를 남긴다. 남은 일을 인계할 때는 먼저 별도 작업을 위임하고 `--next-task-id`로 연결한다. 기존 작업 지시·오류·체크포인트를 보존한다.
 - 모든 위임(ACP·Codex·Claude·Pi·command)은 같은 작업 루프를 타고 보드 태스크에 `job`(전체 프롬프트·cwd·완료 조건·재개 정책·시도 횟수·단계·실행 프로세스)을 저장한다. 완료 조건 `verify` 가 실패하면 출력을 붙여 같은 세션에서 `max_attempts` 까지 다시 시도한다.
 - `fallback`(대체 에이전트 목록)이 있으면 시도를 다 쓰거나 세션에 다시 붙지 못할 때 같은 작업 ID 로 다음 에이전트에 넘기고 `job.handoffs` 에 남긴다(#68). command 실행기는 `until_done` 기본값이 false 다.
 - 기본값은 `jobs.json`(데이터 폴더, 재정의 `A2A_JOBS_FILE`): `default_fallback`·`max_attempts`·`judge`·`judge_agents`(#81·#83). 사용량 한도 오류는 시도를 쓰지 않고 30분 쉬게 한 뒤 넘기고, 넘길 곳이 없으면 `job.not_before` 까지 보류한다(#82). verify 없는 쓰기 작업은 다른 에이전트가 읽기 전용으로 완료를 판정하고 CONTINUE 면 같은 세션에서 잇는다(#83). 테스트는 `A2A_JOBS_FILE` 을 격리한다.
