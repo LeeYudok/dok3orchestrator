@@ -277,11 +277,13 @@
     await refresh({ replace: true });
   });
   $("refreshBtn").onclick = () => { showError(); refresh({ replace: true }); };
+  const clearCatalog = window.bindModelCatalog($, authHeaders);
   $("tokenToggleBtn").onclick = () => {
     showToken($("tokenBar").hidden);
     if (!$("tokenBar").hidden) $("tokenInput").focus();
   };
   function updateToken(value) {
+    clearCatalog();
     clearSnapshot();
     setConnection("loading", "연결 중");
     $("boardPlaceholder").textContent = "작업 상태를 불러오는 중입니다.";

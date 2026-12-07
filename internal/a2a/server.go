@@ -115,14 +115,14 @@ func NewMux(d *dispatch.Dispatcher) *http.ServeMux {
 	mux.HandleFunc("GET /v3/ui", serveUIV3)
 	mux.HandleFunc("GET /.well-known/agent.json", handleCards)
 	mux.HandleFunc("GET /agents", handleCards)
+	handleModels := func(w http.ResponseWriter, r *http.Request) {
+		serveMonitorModels(d, w, r)
+	}
+	mux.HandleFunc("GET /monitor/models", handleModels)
+	mux.HandleFunc("GET /v1/models", handleModels)
 	mux.HandleFunc("GET /monitor/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		if isOrdinaryAgent(r) {
-			if p, ok := identity.FromContext(r.Context()); ok && d.Board != nil {
-				_ = d.Board.RecordAudit(board.AuditEntry{
-					Event: "authz.denied", Actor: p.AgentID, SessionID: p.SessionID,
-					Target: "GET /monitor/snapshot", Outcome: "denied", Reason: "operator authentication required",
-				})
-			}
+			auditMonitorAuthzDenied(d, r)
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "operator authentication required"})
 			return
 		}

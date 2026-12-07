@@ -143,6 +143,7 @@ button:disabled { opacity: .54; cursor: default; }
 .activity, .operation-actions { border-top: 1px solid var(--line); padding-top: 10px; }
 .activity summary { cursor: pointer; padding-bottom: 10px; }
 .activity summary span { margin-left: 6px; }
+.catalog-models { padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
 #logBox { max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
 #logBox p { margin-bottom: 6px; }
 

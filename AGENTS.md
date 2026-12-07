@@ -135,6 +135,8 @@ scripts/check-agents-yaml.sh   # AGENTS.yaml 검증(python3 + PyYAML)
 
 ### 모니터 가용성
 
+- 기본 화면의 **게이트웨이 모델**에서 운영자가 모델 목록을 조회한다. `GET /v1/models`와 `GET /monitor/models`는 데이터 폴더의 `monitor-models.json`을 읽고 서버에서 게이트웨이의 `/models`를 호출한다. 설정에는 표시 이름, HTTPS API 기본 주소, 소유자 전용 자격증명 파일의 절대 경로를 둔다.
+
 - 기본 화면은 `/`, `/ui`, `/v1/ui`에서 제공한다. 별도 화면 경로는 `/v2/ui`와 `/v3/ui`다. 모니터 데이터는 `/monitor/snapshot`에서 인증한 뒤 조회한다.
 - `agents.json` 카드와 `/monitor/snapshot`의 `agents[]`는 `availability`, `resume_at`, `status_reason`, `availability_updated_at`, `coordinator_capable`을 지원한다. 시각은 RFC3339로 쓰고 사유에는 민감정보를 넣지 않는다. 누락·빈 값·유효하지 않은 가용성은 `unknown`이다. 유효하지 않은 값은 레지스트리 경고에 남긴다. 재개 시각이 지나도 가용성은 운영자가 갱신한다.
 
