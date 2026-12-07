@@ -131,6 +131,8 @@ claude mcp add dok3orchestrator \
 
 `serve-a2a` serves built-in HTML dashboards at `/`, `/ui`, `/v1/ui`, `/v2/ui`, and `/v3/ui` without requiring a token for the static HTML. `/monitor/snapshot` and `/a2a` remain protected by `RequireToken`.
 
+To enable the model catalog in the default dashboard, create `monitor-models.json` in the service data directory. Set `name` to the catalog label, `base_url` to the HTTPS API base including `/v1` when required, and `token_file` to the absolute path of the owner-only Bearer credential file. Select **게이트웨이 모델 → 모델 목록 조회** to fetch model IDs through `GET /monitor/models`. API clients can use `GET /v1/models` with the same monitor Bearer token.
+
 The default dashboard (`/`, `/ui`, and `/v1/ui`) shows full counts for running, input required, failed, and queued tasks. Select a count to jump to its paginated list. The assignment queue counts submitted scheduler entries. Board messages remain accessible through the inbox and task status. The queue lists the oldest tasks first and filters by assignment readiness, approval, dependency, or other constraints. Completed and canceled tasks, the coordinator topology, and the timeline start collapsed. The history can be filtered by outcome. In task details, the prompt opens in a Markdown viewer with an expandable source view. The v1 dashboard flags running tasks whose last update exceeds the stale threshold. Bulk cancel applies to the queued and running tasks shown on the board. The dashboard asks for confirmation, and the server checks each task’s current state before canceling it. The v1 board is available through the authenticated `/monitor/snapshot?view=v1` response.
 
 ### Resolve interrupted work

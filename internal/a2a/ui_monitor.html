@@ -68,6 +68,12 @@
         <summary>이 화면의 변경 기록 <span id="logCount" class="muted mono">0</span></summary>
         <div id="logBox"><p class="empty">아직 기록된 변경이 없습니다.</p></div>
       </details>
+      <details class="activity">
+        <summary>게이트웨이 모델</summary>
+        <button id="catalogFetch" type="button">모델 목록 조회</button>
+        <p id="catalogStatus" class="muted" role="status"></p>
+        <ul id="catalogModels" class="catalog-models mono" aria-label="모델 ID" hidden></ul>
+      </details>
       <div class="operation-actions">
         <button id="abortBtn" type="button" class="danger" disabled>표시된 대기·진행 작업 취소</button>
       </div>

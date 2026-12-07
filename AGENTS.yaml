@@ -9,7 +9,7 @@ meta:
   description: 'Single Go binary that connects agy (ACP), Codex, Claude Code, Pi and CLI agents over MCP stdio, A2A HTTP and a CLI, with a shared file board, coordinator lease and managed jobs'
   owner: LeeYudok
   license: 'Apache-2.0'
-  updated: '2026-12-05'
+  updated: '2026-12-07'
   repo_url: 'https://github.com/LeeYudok/dok3orchestrator'
   tracker: github
   issue_tracker_url: 'https://github.com/LeeYudok/dok3orchestrator/issues'
@@ -56,6 +56,7 @@ nodes:
 - {id: pi-cli, type: external-cli, label: 'pi -p --mode json'}
 - {id: git, type: external-cli, label: 'git for task worktrees, checkpoints and cleanup'}
 - {id: ssh, type: external-cli, label: 'ssh for notify_queue delivery to remote PostgreSQL'}
+- {id: model-gateway, type: external-api, label: 'Optional OpenAI-compatible model catalog for the default monitor'}
 
 edges:
 # Internal edges follow the real imports (go list, 2026-12-01). env lists the keys read on that path.
@@ -71,6 +72,8 @@ edges:
 - {from: mcp, to: jsonrpc, rel: imports}
 - {from: a2a, to: dispatch, rel: imports, env: [A2A_SERVER_TOKEN, A2A_SERVER_TOKEN_FILE, A2A_PRIVILEGED_WRITE_TOKEN, A2A_POOL_WRITE_TOKEN]}
 - {from: a2a, to: monitor, rel: imports}
+- {from: a2a, to: datadir, rel: 'reads monitor-models.json'}
+- {from: a2a, to: model-gateway, rel: 'requests GET /models using a server-side Bearer credential'}
 - {from: a2a, to: agents, rel: imports}
 - {from: a2a, to: board, rel: imports}
 - {from: a2a, to: jsonrpc, rel: imports}
@@ -135,6 +138,10 @@ commands:
     commit_msg_hook: scripts/commit-msg.sh
 
 secret_files:
+- host: local
+  path: 'token_file in monitor-models.json (model catalog Bearer credential)'
+  keys: [token_file]
+  used_by: 'a2a GET /v1/models and GET /monitor/models'
 - host: local
   path: '~/.local/share/dok3orchestrator/serve-a2a.token (A2A_SERVER_TOKEN_FILE of the launchd agent; created by scripts/launchd-serve-a2a.sh)'
   keys: [A2A_SERVER_TOKEN]

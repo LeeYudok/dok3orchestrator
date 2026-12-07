@@ -115,6 +115,8 @@ func NewMux(d *dispatch.Dispatcher) *http.ServeMux {
 	mux.HandleFunc("GET /v3/ui", serveUIV3)
 	mux.HandleFunc("GET /.well-known/agent.json", handleCards)
 	mux.HandleFunc("GET /agents", handleCards)
+	mux.HandleFunc("GET /monitor/models", serveMonitorModels)
+	mux.HandleFunc("GET /v1/models", serveMonitorModels)
 	mux.HandleFunc("GET /monitor/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		if isOrdinaryAgent(r) {
 			if p, ok := identity.FromContext(r.Context()); ok && d.Board != nil {
