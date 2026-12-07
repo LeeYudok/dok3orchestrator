@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeeYudok/dok3orchestrator/internal/board"
+	"github.com/LeeYudok/dok3orchestrator/internal/dispatch"
 	"github.com/LeeYudok/dok3orchestrator/internal/identity"
 )
 
@@ -32,11 +34,31 @@ func TestMonitorModelCatalogRequiresAuthentication(t *testing.T) {
 		t.Fatalf("authenticated unconfigured request status = %d", res.Code)
 	}
 
-	ctx := identity.WithPrincipal(req.Context(), identity.Principal{Role: identity.RoleAgent})
-	res = httptest.NewRecorder()
-	handler.ServeHTTP(res, req.WithContext(ctx))
-	if res.Code != http.StatusForbidden {
-		t.Fatalf("ordinary agent request status = %d", res.Code)
+}
+
+func TestMonitorModelCatalogAuditsOrdinaryAgentDenials(t *testing.T) {
+	b := board.New(filepath.Join(privateTempDir(t), "board.json"))
+	handler := NewMux(&dispatch.Dispatcher{Board: b})
+	for _, path := range []string{"/v1/models", "/monitor/models"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		p := identity.Principal{AgentID: "codex", SessionID: "one", Role: identity.RoleAgent}
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req.WithContext(identity.WithPrincipal(req.Context(), p)))
+		if res.Code != http.StatusForbidden {
+			t.Fatalf("%s: ordinary agent request status = %d", path, res.Code)
+		}
+	}
+	entries, err := b.ReadAudit(10)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("expected two audit entries, got %+v, %v", entries, err)
+	}
+	targets := map[string]bool{"GET /v1/models": true, "GET /monitor/models": true}
+	for _, entry := range entries {
+		if !targets[entry.Target] || entry.Event != "authz.denied" || entry.Actor != "codex" ||
+			entry.SessionID != "one" || entry.Outcome != "denied" {
+			t.Fatalf("unexpected audit entry: %+v", entry)
+		}
+		delete(targets, entry.Target)
 	}
 }
 

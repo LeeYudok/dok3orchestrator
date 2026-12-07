@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LeeYudok/dok3orchestrator/internal/datadir"
+	"github.com/LeeYudok/dok3orchestrator/internal/dispatch"
 	"github.com/LeeYudok/dok3orchestrator/internal/identity"
 )
 
@@ -34,9 +35,10 @@ type modelCatalog struct {
 	Data   []catalogModel `json:"data"`
 }
 
-func serveMonitorModels(w http.ResponseWriter, r *http.Request) {
+func serveMonitorModels(d *dispatch.Dispatcher, w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !catalogAccess(r) {
+		auditMonitorAuthzDenied(d, r)
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "monitor authentication required"})
 		return
 	}

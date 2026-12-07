@@ -99,3 +99,14 @@ func isOrdinaryAgent(r *http.Request) bool {
 	principal, ok := identity.FromContext(r.Context())
 	return ok && principal.Role != identity.RoleAdmin
 }
+
+func auditMonitorAuthzDenied(d *dispatch.Dispatcher, r *http.Request) {
+	p, ok := identity.FromContext(r.Context())
+	if !ok || d == nil || d.Board == nil {
+		return
+	}
+	_ = d.Board.RecordAudit(board.AuditEntry{
+		Event: "authz.denied", Actor: p.AgentID, SessionID: p.SessionID,
+		Target: r.Method + " " + r.URL.Path, Outcome: "denied", Reason: "operator authentication required",
+	})
+}
