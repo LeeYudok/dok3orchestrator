@@ -546,6 +546,23 @@
   </div>
 </dialog>
 
+<dialog id="resolveDialog">
+  <div style="font-weight:800;font-size:13px;margin-bottom:6px;">작업 완료 종결</div>
+  <div id="resolveTaskLbl" class="mono muted" style="margin-bottom:8px;">-</div>
+  <div style="display:flex;flex-direction:column;gap:6px;">
+    <label class="muted" style="font-size:11px;">종결 사유
+      <input id="resolveReasonInput" type="text" placeholder="산출물·로그 확인 완료" style="width:100%;margin-top:3px;" />
+    </label>
+    <label class="muted" style="font-size:11px;">확인 근거 (EVIDENCE)
+      <textarea id="resolveEvidenceInput" rows="3" placeholder="실행 로그·검증 통과 출력 또는 파일 경로" style="width:100%;margin-top:3px;background:#090d14;color:var(--text);border:1px solid var(--border-hi);border-radius:5px;padding:6px 8px;font-family:var(--mono);font-size:11px;"></textarea>
+    </label>
+  </div>
+  <div class="dlg-actions">
+    <button id="resolveCancelBtn">취소</button>
+    <button id="resolveOkBtn" class="btn-primary">완료 종결</button>
+  </div>
+</dialog>
+
 <script>
 (() => {
   const TOKEN_KEY = "dok3_a2a_token";
@@ -588,6 +605,28 @@
     $("confirmDialog").showModal();
   }
   $("confirmCancelBtn").onclick = () => { pendingConfirmFn = null; $("confirmDialog").close(); };
+  $("resolveCancelBtn").onclick = () => $("resolveDialog").close();
+  $("resolveOkBtn").onclick = async () => {
+    const reason = $("resolveReasonInput").value.trim() || "산출물·로그 확인 완료";
+    const evidence = $("resolveEvidenceInput").value.trim() || "운영자 확인 완료";
+    $("resolveDialog").close();
+    try {
+      const res = await fetch("/a2a", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 1, method: "a2a_task_status",
+          params: { task_id: selectedTaskId, from_agent: "user", resolution: { outcome: "completed", reason, evidence } }
+        })
+      });
+      if (!res.ok) { showError("완료 종결 실패: HTTP " + res.status); return; }
+      const data = await res.json();
+      if (data.error) { showError("완료 종결 실패: " + data.error); return; }
+      await refresh();
+    } catch (e) {
+      showError("완료 종결 오류: " + e.message);
+    }
+  };
   $("confirmOkBtn").onclick = async () => {
     const fn = pendingConfirmFn;
     pendingConfirmFn = null;
@@ -1309,6 +1348,7 @@
           <button id="openTtyBtn" style="padding:2px 8px;font-size:10.5px;">TTY</button>
           <span class="badge ${badgeClass(state)}">${esc(stateLabel(state))}</span>
           ${(state === "working" || state === "submitted") ? `<button id="cancelOneBtn" class="btn-danger" style="padding:2px 8px;font-size:10.5px;">중단</button>` : ""}
+          ${(state === "failed" || state === "input-required") ? `<button id="resolveOneBtn" style="padding:2px 8px;font-size:10.5px;border-color:rgba(16,185,129,0.55);color:#6ee7b7;">완료 종결</button>` : ""}
           ${(state === "failed" || state === "input-required" || state === "canceled") ? `<button id="retryOneBtn" class="btn-primary" style="padding:2px 8px;font-size:10.5px;">재실행</button>` : ""}
         </div>
       </div>
@@ -1358,6 +1398,15 @@
     const openTty = $("openTtyBtn");
     if (openTty) {
       openTty.onclick = () => setTab("tty");
+    }
+    const resolveOne = $("resolveOneBtn");
+    if (resolveOne) {
+      resolveOne.onclick = () => {
+        $("resolveTaskLbl").textContent = selectedTaskId;
+        $("resolveReasonInput").value = "산출물·로그 확인 완료";
+        $("resolveEvidenceInput").value = "";
+        $("resolveDialog").showModal();
+      };
     }
     const retryOne = $("retryOneBtn");
     if (retryOne) {
