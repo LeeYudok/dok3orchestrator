@@ -20,6 +20,20 @@ type judgeVote struct {
 	id, verdict, detail, evidence string
 }
 
+func (d *Dispatcher) activeCoordinatorJudge() string {
+	if d.Board == nil {
+		return ""
+	}
+	lease, err := d.Board.GetCoordinator()
+	if err != nil || lease == nil || lease.Leader == "" {
+		return ""
+	}
+	if board.CoordinatorStatus(lease, time.Now()) != "active" {
+		return ""
+	}
+	return lease.Leader
+}
+
 func (d *Dispatcher) eligibleJudges(r *jobRun, job board.TaskJob) []judgeCandidate {
 	view := job
 	view.ReadOnly, view.Mode, view.Model, view.Sandbox, view.PermissionMode = true, "", "", "", ""
@@ -35,6 +49,16 @@ func (d *Dispatcher) eligibleJudges(r *jobRun, job board.TaskJob) []judgeCandida
 			continue // command 실행기는 읽기 전용을 강제할 수 없어 판정자로 쓰지 않는다
 		}
 		out = append(out, judgeCandidate{id: id, backend: backend, mode: mode})
+	}
+	// 별도 판정자 후보가 없으면 활성 지휘자(오케스트레이터)가 읽기 전용 새 세션으로
+	// 서브워커 output + 산출물을 직접 대조해 근거 기반 종료 판정을 수행한다.
+	if len(out) == 0 && len(job.JudgeAgents) == 0 {
+		if leader := d.activeCoordinatorJudge(); leader != "" && d.Board.CooldownUntil(leader) == 0 {
+			backend, mode, err := d.backendFor(leader, view)
+			if _, isCommand := backend.(commandBackend); err == nil && !isCommand {
+				out = append(out, judgeCandidate{id: leader, backend: backend, mode: mode})
+			}
+		}
 	}
 	return out
 }
