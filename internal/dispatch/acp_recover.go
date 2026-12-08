@@ -93,7 +93,10 @@ func (d *Dispatcher) isOrphanOrStale(t board.Task, staleCutoff float64) bool {
 		return false
 	}
 	if t.Job.NotBefore > float64(time.Now().UnixNano())/1e9 {
-		return false // 사용량 한도가 풀릴 때까지 기다린다(#82)
+		return false // 사용량 한도 또는 자동 기상 백오프가 풀릴 때까지 기다린다(#82)
+	}
+	if t.State == "failed" || t.State == "input-required" {
+		return true
 	}
 	if t.Job.Runner == "" || t.Job.RunnerPID <= 0 {
 		return true
@@ -160,7 +163,9 @@ func (d *Dispatcher) resumeJob(t board.Task) string {
 		return err.Error()
 	}
 	prompt := resumePrompt(j.Prompt)
-	if restart {
+	if j.Wakeups > 0 {
+		prompt = wakeupResumePrompt(j.Prompt, j.LastError, j.Wakeups, j.MaxWakeups)
+	} else if restart {
 		note, nerr := writeResumeNote(j.Cwd, t.TaskID, j.Prompt, j.LastError)
 		if nerr != nil {
 			return "이어받기용 요약을 남기지 못함: " + nerr.Error()
@@ -238,6 +243,9 @@ func (d *Dispatcher) interruptJob(taskID, reason string) {
 		t.State = "input-required"
 		t.Job.Phase = board.JobInterrupted
 		t.Job.LastError = reason
+		if t.Job.Resume == board.ResumeSession && t.Job.MaxWakeups > 0 && t.Job.Wakeups < t.Job.MaxWakeups {
+			t.Job.NotBefore = float64(time.Now().Add(wakeupBackoff(t.Job.Wakeups+1)).UnixNano()) / 1e9
+		}
 		return nil
 	})
 	if err == nil {

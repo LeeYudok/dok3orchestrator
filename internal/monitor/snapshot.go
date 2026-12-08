@@ -59,6 +59,11 @@ type Task struct {
 	Scope          string   `json:"scope,omitempty"`
 	IssueRef       string   `json:"issue_ref,omitempty"`
 	OutcomePending bool     `json:"outcome_pending,omitempty"`
+	HasJob         bool     `json:"has_job,omitempty"`
+	SessionName    string   `json:"session_name,omitempty"`
+	Phase          string   `json:"phase,omitempty"`
+	PlanDone       int      `json:"plan_done,omitempty"`
+	PlanTotal      int      `json:"plan_total,omitempty"`
 }
 
 // Session is the monitor view of a named session. Cwd and session IDs are omitted.
@@ -89,18 +94,19 @@ type Coordinator struct {
 
 // Snapshot is a read-only monitoring response. Empty collections are encoded as [].
 type Snapshot struct {
-	Coordinator         *Coordinator     `json:"coordinator,omitempty"`
-	Pool                board.PoolStatus `json:"pool"`
-	GeneratedAt         string           `json:"generated_at"`
-	StaleAfterSeconds   int              `json:"stale_after_seconds"`
-	IdleSessionCount    int              `json:"idle_session_count"`
-	Agents              []Agent          `json:"agents"`
-	Tasks               []Task           `json:"tasks"`
-	Sessions            []Session        `json:"sessions"`
-	PendingWorkRequests []WorkRequest    `json:"pending_work_requests"`
-	Rollcalls           []Rollcall       `json:"rollcalls"`
-	Scheduler           *Scheduler       `json:"scheduler,omitempty"`
-	WorkBoard           *WorkBoard       `json:"work_board,omitempty"`
+	Coordinator         *Coordinator       `json:"coordinator,omitempty"`
+	Pool                board.PoolStatus   `json:"pool"`
+	GeneratedAt         string             `json:"generated_at"`
+	StaleAfterSeconds   int                `json:"stale_after_seconds"`
+	IdleSessionCount    int                `json:"idle_session_count"`
+	Agents              []Agent            `json:"agents"`
+	Tasks               []Task             `json:"tasks"`
+	Sessions            []Session          `json:"sessions"`
+	PendingWorkRequests []WorkRequest      `json:"pending_work_requests"`
+	Rollcalls           []Rollcall         `json:"rollcalls"`
+	Scheduler           *Scheduler         `json:"scheduler,omitempty"`
+	WorkBoard           *WorkBoard         `json:"work_board,omitempty"`
+	Runs                []OrchestrationRun `json:"runs"`
 }
 
 // Capture reads the shared board without changing it and builds a monitoring snapshot.
@@ -245,6 +251,11 @@ func build(raw board.Snapshot, cards []agents.Card, now time.Time, staleAfter ti
 		return out.Agents[i].ID < out.Agents[j].ID
 	})
 	out.IdleSessionCount = countIdleSessions(out.Agents, sessions, tasks, now, staleAfter)
+	leader := ""
+	if out.Coordinator != nil {
+		leader = out.Coordinator.Leader
+	}
+	out.Runs = buildOrchestrationRuns(tasks, leader)
 	return out
 }
 
@@ -257,6 +268,12 @@ func buildTask(task board.Task) Task {
 	if task.Worktree != nil {
 		item.BaseCommit = task.Worktree.BaseCommit
 	}
+	if task.Job != nil {
+		item.HasJob = true
+		item.SessionName = task.Job.SessionName
+		item.Phase = task.Job.Phase
+	}
+	item.PlanDone, item.PlanTotal = board.PlanProgress(task)
 	applyQueueMetadata(&item, task.Queue)
 	return item
 }

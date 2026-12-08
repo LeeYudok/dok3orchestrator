@@ -64,17 +64,20 @@ func (d *Dispatcher) runJobTurn(ctx context.Context, r *jobRun, job board.TaskJo
 		res.Response = stripDoneMarker(res.Response)
 		res.AllMessages = stripDoneMarkers(res.AllMessages)
 	}
+	// 완료 마커(DOK3_DONE)가 없더라도 워커가 실측 근거(EVIDENCE)를 담아 완료 보고를 올렸으면
+	// 룰베이스로 재시도하지 않고 verify·오케스트레이터 판정(judgeOrComplete)으로 넘긴다.
+	reported := done || board.EvidenceLevel(res.Response) == board.EvidencePresent
 	switch {
 	case res.StopReason == "cancelled" && !res.ExplicitCancel && deadlineHit(ctx):
 		return res, d.suspendJob(r, job, res, "실행 시간 상한에 걸려 턴을 멈춤", board.JobSuspended)
 	case res.StopReason == "cancelled":
 		out, err := d.closeJob(r, res, "canceled", res.Response, nil) // 취소는 성공 완료와 구분한다(#59)
 		return res, turnOutcome{done: true, out: out, err: err}
-	case job.UntilDone && !done:
+	case job.UntilDone && !reported:
 		if metric, reason, ok := evaluatePreemptiveThreshold(res.Usage, r.sessionPolicy); ok {
 			return res, d.preemptiveHandoff(ctx, r, job, res, metric, reason)
 		}
-		return res, d.continueUntilDone(r, job, res) // 완료 표시가 없으면 verify 를 돌리지 않고 이어 간다
+		return res, d.continueUntilDone(r, job, res) // 완료 보고·근거가 없으면 verify 를 돌리지 않고 이어 간다
 	case job.Verify != "" && !job.ReadOnly:
 		return res, turnOutcome{verify: true}
 	case !job.UntilDone && strings.TrimSpace(res.Response) == "":

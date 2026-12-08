@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -106,7 +108,10 @@ func (piBackend) reconnect(context.Context, string, string) error { return nil }
 func (piBackend) protocol() string                                { return piProtocol }
 
 // commandBackend 는 세션이 없는 일회성 CLI 다. 이어 가기는 원래 요청을 다시 보내는 방식뿐이다.
-type commandBackend struct{ card agents.Card }
+type commandBackend struct {
+	card   agents.Card
+	ttyDir string
+}
 
 func (b commandBackend) turn(ctx context.Context, t *agyTurn, prompt string, _ func(string)) (jobTurn, error) {
 	args := append([]string{}, b.card.Executor.Command[1:]...)
@@ -124,7 +129,22 @@ func (b commandBackend) turn(ctx context.Context, t *agyTurn, prompt string, _ f
 		cmd.Stdin = strings.NewReader(prompt)
 	}
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var logFile *os.File
+	if b.ttyDir != "" && t.taskID != "" {
+		if err := os.MkdirAll(b.ttyDir, 0o700); err == nil {
+			p := filepath.Join(b.ttyDir, filepath.Base(t.taskID)+".log")
+			if f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+				logFile = f
+				defer f.Close()
+			}
+		}
+	}
+	if logFile != nil {
+		cmd.Stdout = io.MultiWriter(&stdout, logFile)
+		cmd.Stderr = io.MultiWriter(&stderr, logFile)
+	} else {
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	}
 	if err := cmd.Run(); err != nil {
 		return jobTurn{}, fmt.Errorf("%s: %w (%s)", b.card.ID, err, strings.TrimSpace(stderr.String()))
 	}
@@ -190,7 +210,7 @@ func (d *Dispatcher) backendFor(agentID string, job board.TaskJob) (jobBackend, 
 		sandbox := sandboxFor(job.Sandbox, readOnly, false)
 		return piBackend{command: card.Executor.Command, sandbox: sandbox, model: job.Model}, sandbox, nil
 	case "command":
-		return commandBackend{card: card}, "", nil
+		return commandBackend{card: card, ttyDir: d.Board.TTYLogDir()}, "", nil
 	}
 	return nil, "", fmt.Errorf("지원하지 않는 executor.type %q (에이전트: %s)", card.Executor.Type, agentID)
 }

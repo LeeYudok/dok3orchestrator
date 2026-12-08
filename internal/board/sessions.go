@@ -270,7 +270,7 @@ func attachMessages(t Task, all []Message) Task {
 	if t.Artifacts == nil {
 		t.Artifacts = []Artifact{}
 	}
-	return t
+	return EnsureTaskPlanView(t)
 }
 
 func truncateRunes(s string, max int) string {

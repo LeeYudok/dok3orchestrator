@@ -52,7 +52,7 @@ func (d *Dispatcher) judgeOrComplete(ctx context.Context, r *jobRun, job board.T
 	}
 	note, evidence := "", ""
 	quorumShortfall := ""
-	if job.Judge != judgeOff && !job.ReadOnly && len(job.JudgeAgents) > 0 {
+	if job.Judge != judgeOff && !job.ReadOnly && (len(job.JudgeAgents) > 0 || d.activeCoordinatorJudge() != "") {
 		judge, verdict, detail, err := d.judge(ctx, r, job, res)
 		if oc, stopped := d.stopBeforeTurn(ctx, r, job, res); stopped {
 			return oc

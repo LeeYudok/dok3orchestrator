@@ -175,11 +175,25 @@ func jobSpec(agentID string, args map[string]any, cfg jobsConfig) (board.TaskJob
 	if attempts < 1 || attempts > maxJobAttempts {
 		return board.TaskJob{}, fmt.Errorf("max_attempts 는 1~%d 이어야 합니다: %d", maxJobAttempts, attempts)
 	}
+	wakeups := 0
+	if resume == board.ResumeSession {
+		wakeups = 3
+	}
+	if v, ok := args["max_wakeups"]; ok && v != nil {
+		n, err := poolInt(v, "max_wakeups")
+		if err != nil {
+			return board.TaskJob{}, err
+		}
+		if n < 0 || n > 20 {
+			return board.TaskJob{}, fmt.Errorf("max_wakeups 는 0~20 이어야 합니다: %d", n)
+		}
+		wakeups = n
+	}
 	return board.TaskJob{
 		Agent: agentID, Verify: strArg(args, "verify", ""), Resume: resume, HoldLease: boolArg(args, "hold_lease", false),
 		UntilDone:    boolArg(args, "until_done", true),
 		StallTimeout: cfg.StallTimeout,
-		Phase:        board.JobRunning, MaxAttempts: attempts, Runner: runnerID, RunnerPID: os.Getpid(),
+		Phase:        board.JobRunning, MaxAttempts: attempts, MaxWakeups: wakeups, Runner: runnerID, RunnerPID: os.Getpid(),
 	}, nil
 }
 

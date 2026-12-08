@@ -80,7 +80,7 @@ func (d *Dispatcher) callDelegateCommand(ctx context.Context, card agents.Card, 
 	// command 실행기도 sandbox·mode·permission 인자를 받아 읽기 전용 리뷰로 분류되게 한다(#96).
 	t := agyTurn{from: d.caller(args), cwd: strArg(args, "cwd", d.DefaultCwd), prompt: strArg(args, "prompt", ""), mode: strArg(args, "mode", "")}
 	extra := jobExtra{sandbox: strArg(args, "sandbox", ""), permissionMode: strArg(args, "permission_mode", "")}
-	res, err := d.startJob(ctx, args, card.ID, commandBackend{card: card}, t, extra)
+	res, err := d.startJob(ctx, args, card.ID, commandBackend{card: card, ttyDir: d.Board.TTYLogDir()}, t, extra)
 	return CommandDelegateResult{
 		Agent: res.Agent, Protocol: res.Protocol, TaskID: res.TaskID, GroupID: res.GroupID, ReviewGroup: res.ReviewGroup,
 		Response: res.Response, BoardWarning: res.BoardWarning, Async: res.Async,

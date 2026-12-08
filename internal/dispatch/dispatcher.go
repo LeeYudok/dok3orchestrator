@@ -302,6 +302,15 @@ func (d *Dispatcher) callTaskStatus(args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	liveAction := strArg(args, "live_action", "")
+	planSteps := parsePlanArg(args["plan"])
+	if len(planSteps) > 0 || liveAction != "" {
+		updatedPlan, err := d.Board.UpdateTaskPlan(taskID, planSteps, liveAction)
+		if err != nil {
+			return nil, err
+		}
+		cur = updatedPlan
+	}
 	if state != "" {
 		updated, err := d.Board.UpsertTask(cur.Creator, cur.Assignee, cur.Title, state, taskID, "")
 		if err == nil && state != "working" {
@@ -316,6 +325,31 @@ func (d *Dispatcher) callTaskStatus(args map[string]any) (any, error) {
 		return updated, nil
 	}
 	return cur, nil
+}
+
+func parsePlanArg(raw any) []board.PlanStep {
+	list, ok := raw.([]any)
+	if !ok || len(list) == 0 {
+		return nil
+	}
+	out := make([]board.PlanStep, 0, len(list))
+	for _, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		title := strArg(m, "title", "")
+		if title == "" {
+			continue
+		}
+		out = append(out, board.PlanStep{
+			ID:     strArg(m, "id", ""),
+			Title:  title,
+			Status: strArg(m, "status", "pending"),
+			Detail: strArg(m, "detail", ""),
+		})
+	}
+	return out
 }
 
 func (d *Dispatcher) listFilteredTasks(args map[string]any, stateFilter string) (TaskListResponse, error) {
