@@ -141,7 +141,7 @@ func taskToOrchEntries(t board.Task, includeSession bool) []orchFeedEntry {
 	}
 	out = append(out, orchFeedEntry{
 		Key: "task:start:" + t.TaskID, TS: t.CreatedAt, Time: formatUnixClock(t.CreatedAt),
-		Kind: "delegate", Actor: creator, Target: worker, TaskID: t.TaskID, Badge: "위임", Text: goal,
+		Kind: "delegate", Actor: creator, Target: worker, TaskID: t.TaskID, Badge: "지시", Text: goal,
 	})
 	if includeSession && strings.EqualFold(t.Assignee, "pi") {
 		if p := findPiSessionFile(t.SessionRef, t.CreatedAt); p != "" {
