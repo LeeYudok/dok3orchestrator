@@ -104,7 +104,7 @@ func TestV1MonitorAssetsAndV4Route(t *testing.T) {
 		}
 		if method == http.MethodGet {
 			v4 := rec.Body.String()
-			for _, marker := range []string{`id="jobsDrawerBtn"`, `id="jobsDrawer"`, `id="goalStrip"`, `id="subworkerInspector"`, `id="confirmDialog"`, `extractFailureReasons`, `extractGoal`, `renderVerticalPlan`, `verticalPlanCard`, `c-live`, `data-tab="tty"`, `startTTYStream`, `ansiToHtml`} {
+			for _, marker := range []string{`id="jobsDrawerBtn"`, `id="jobsDrawer"`, `id="goalStrip"`, `id="subworkerInspector"`, `id="confirmDialog"`, `extractFailureReasons`, `extractGoal`, `renderVerticalPlan`, `verticalPlanCard`, `c-live`, `data-tab="tty"`, `startTTYStream`, `ansiToHtml`, `id="orchFeedBox"`, `startOrchStream`} {
 				if !strings.Contains(v4, marker) {
 					t.Fatalf("GET /v4/ui missing v4 feature %q", marker)
 				}

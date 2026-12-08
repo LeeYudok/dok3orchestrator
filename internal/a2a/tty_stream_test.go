@@ -229,3 +229,45 @@ func TestHandleTaskRetrySuccess(t *testing.T) {
 	}
 	d.Wait()
 }
+
+func TestOrchestratorStreamFeedAndAuth(t *testing.T) {
+	dir := t.TempDir()
+	b := board.New(filepath.Join(dir, "a2a_board.json"))
+	_, _ = b.AssignCoordinator("user", "pi", "test orch", board.DefaultLeaseTTL, []string{"pi"})
+	tk, _ := b.UpsertTask("user", "pi", "build parser", "completed", "task-orch-1", "")
+	_, _ = b.UpdateTaskJob(tk.TaskID, &board.TaskJob{
+		Agent: "pi", SessionName: "proj:w1", Verdict: "pi: DONE", VerdictEvidence: "go test ok",
+	}, nil)
+	_, _ = b.SendMessage("pi", "user", "EVIDENCE: go test passed", "reply", tk.TaskID)
+
+	mux := NewMux(&dispatch.Dispatcher{Board: b})
+
+	// 일반 에이전트 → 403
+	req403 := httptest.NewRequest(http.MethodGet, "/v4/orchestrator/stream", nil)
+	req403 = req403.WithContext(identity.WithPrincipal(req403.Context(), identity.Principal{AgentID: "codex"}))
+	rec403 := httptest.NewRecorder()
+	mux.ServeHTTP(rec403, req403)
+	if rec403.Code != http.StatusForbidden {
+		t.Fatalf("ordinary agent orch stream = %d, want 403", rec403.Code)
+	}
+
+	// 운영자 연결 → coord / delegate / report / verdict 이벤트 수신
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest(http.MethodGet, "/v4/orchestrator/stream", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		mux.ServeHTTP(rec, req)
+	}()
+	time.Sleep(150 * time.Millisecond)
+	cancel()
+	<-done
+
+	body := rec.Body.String()
+	for _, want := range []string{`"kind":"coord"`, `"kind":"delegate"`, `"kind":"report"`, `"kind":"verdict"`, "pi: DONE"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("orchestrator SSE missing %q:\n%s", want, body)
+		}
+	}
+}

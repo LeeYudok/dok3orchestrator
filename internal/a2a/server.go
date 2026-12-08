@@ -115,6 +115,7 @@ func NewMux(d *dispatch.Dispatcher) *http.ServeMux {
 	mux.HandleFunc("GET /v3/ui", serveUIV3)
 	mux.HandleFunc("GET /v4/ui", serveUIV4)
 	mux.HandleFunc("GET /v4/tty/{task_id}/stream", handleTTYStream(d))
+	mux.HandleFunc("GET /v4/orchestrator/stream", handleOrchestratorStream(d))
 	mux.HandleFunc("POST /v4/tasks/{task_id}/retry", handleTaskRetry(d))
 	mux.HandleFunc("GET /.well-known/agent.json", handleCards)
 	mux.HandleFunc("GET /agents", handleCards)
