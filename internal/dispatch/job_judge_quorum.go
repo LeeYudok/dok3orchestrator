@@ -54,7 +54,11 @@ func (d *Dispatcher) eligibleJudges(r *jobRun, job board.TaskJob) []judgeCandida
 	// 서브워커 output + 산출물을 직접 대조해 근거 기반 종료 판정을 수행한다.
 	if len(out) == 0 && len(job.JudgeAgents) == 0 {
 		if leader := d.activeCoordinatorJudge(); leader != "" && d.Board.CooldownUntil(leader) == 0 {
-			backend, mode, err := d.backendFor(leader, view)
+			leaderView := view
+			if leader == r.agentID && job.Model != "" {
+				leaderView.Model = job.Model
+			}
+			backend, mode, err := d.backendFor(leader, leaderView)
 			if _, isCommand := backend.(commandBackend); err == nil && !isCommand {
 				out = append(out, judgeCandidate{id: leader, backend: backend, mode: mode})
 			}
