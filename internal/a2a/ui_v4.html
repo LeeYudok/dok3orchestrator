@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v4 오케스트레이션 관제 · dok3orchestrator</title>
+<style>
+  :root {
+    --bg: #080b10;
+    --panel: #0e131b;
+    --card: #131a26;
+    --card-hi: #192233;
+    --border: #1f2938;
+    --border-hi: #314056;
+    --text: #e7edf6;
+    --muted: #8a98ae;
+    --dim: #556277;
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.14);
+    --emerald: #10b981;
+    --emerald-soft: rgba(16, 185, 129, 0.14);
+    --crimson: #f43f5e;
+    --crimson-soft: rgba(244, 63, 94, 0.14);
+    --slate: #64748b;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 12px; line-height: 1.48;
+  }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(10, 14, 21, 0.95); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .diamond-logo {
+    width: 20px; height: 20px; border: 1.5px solid var(--amber);
+    transform: rotate(45deg); display: grid; place-items: center;
+  }
+  .diamond-logo::after { content: ""; width: 7px; height: 7px; background: var(--amber); }
+  .brand-title { font-size: 13.5px; font-weight: 800; letter-spacing: 0.06em; }
+  .brand-title span { color: var(--amber); }
+
+  .ver-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+  .ver-nav a {
+    text-decoration: none; color: var(--muted); font-family: var(--mono); font-size: 11px;
+    padding: 2px 7px; border-radius: 4px; border: 1px solid transparent;
+  }
+  .ver-nav a:hover { color: var(--text); border-color: var(--border-hi); }
+  .ver-nav a[aria-current="page"] { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); font-weight: 700; }
+
+  .hud { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hud-metric { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .hud-metric b { color: var(--text); font-family: var(--mono); font-size: 12px; margin-left: 4px; }
+  .hud-metric b.c-cyan { color: var(--cyan); }
+  .hud-metric b.c-emerald { color: var(--emerald); }
+  .hud-metric b.c-crimson { color: var(--crimson); }
+
+  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  button, input, select {
+    font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--border); border-radius: 5px; padding: 4px 9px; outline: none;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--border-hi); background: var(--card-hi); }
+  .btn-danger {
+    background: var(--crimson-soft); border-color: var(--crimson); color: #fda4af; font-weight: 700;
+  }
+  .btn-danger:hover { background: rgba(244, 63, 94, 0.25); }
+
+  .token-bar { background: var(--panel); border-bottom: 1px solid var(--border); padding: 7px 16px; display: flex; align-items: center; gap: 8px; }
+  .token-bar input { width: 260px; font-family: var(--mono); }
+  .error-banner { margin: 8px 16px 0; padding: 7px 12px; border: 1px solid var(--crimson); background: var(--crimson-soft); color: #fda4af; border-radius: 6px; display: none; }
+
+  /* Left-Top Square Sidebar Toggle Icon (Chat-session style Jobs Drawer) */
+  .drawer-btn {
+    width: 28px; height: 28px; padding: 0; border-radius: 6px;
+    background: var(--card); border: 1px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .drawer-btn:hover { border-color: var(--amber); background: var(--amber-soft); }
+  .drawer-icon {
+    width: 14px; height: 12px; border: 1.5px solid var(--text); border-radius: 2px;
+    position: relative; display: block;
+  }
+  .drawer-icon::before {
+    content: ""; position: absolute; left: 3.5px; top: 0; bottom: 0; width: 1.5px; background: var(--text);
+  }
+  .current-job-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 5px; font-family: var(--mono); font-size: 11px;
+    background: var(--card); border: 1px solid var(--border-hi); color: var(--text); cursor: pointer;
+    max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .current-job-pill:hover { border-color: var(--amber); }
+
+  /* Slide-out Jobs Drawer (Chat-like Top-Level Job List) */
+  .drawer-backdrop {
+    position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.55);
+    opacity: 0; pointer-events: none; transition: opacity 0.16s ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .jobs-drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 310px; max-width: 88vw; z-index: 70;
+    background: var(--panel); border-right: 1px solid var(--border-hi);
+    transform: translateX(-100%); transition: transform 0.18s ease;
+    display: flex; flex-direction: column;
+  }
+  .jobs-drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 11px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(19, 26, 38, 0.9);
+  }
+  .drawer-list {
+    padding: 10px; overflow-y: auto; flex: 1;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .job-row {
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+    padding: 9px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .job-row:hover { border-color: var(--border-hi); background: var(--card-hi); }
+  .job-row.active { border-color: var(--amber); background: var(--amber-soft); }
+  .job-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .job-row-title { font-weight: 700; color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-row-meta { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* Goal Strip (TUI Orchestrator Goal Philosophy) */
+  .goal-strip {
+    margin: 10px 16px 0; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  }
+  @media (max-width: 1100px) {
+    .goal-strip { grid-template-columns: 1fr; }
+  }
+  .orch-box { display: flex; flex-direction: column; gap: 3px; }
+  .orch-row { display: flex; align-items: center; gap: 7px; }
+  .orch-leader { font-family: var(--mono); font-size: 13px; font-weight: 800; color: var(--amber); }
+  .goal-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .goal-label { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .goal-text { font-size: 13px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .active-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .active-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 10.5px;
+    background: var(--cyan-soft); border: 1px solid rgba(34, 211, 238, 0.45); color: #a5f3fc; cursor: pointer;
+  }
+  .active-chip:hover { background: rgba(34, 211, 238, 0.24); }
+  .goal-counts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .stat-pill {
+    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card);
+    font-family: var(--mono); font-size: 11px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .stat-pill:hover { border-color: var(--border-hi); }
+
+  /* State Badges & Dots */
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-working { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: pulse 1.2s ease-in-out infinite; }
+  .dot-submitted { background: var(--amber); }
+  .dot-completed { background: var(--emerald); }
+  .dot-failed, .dot-canceled { background: var(--crimson); }
+  .dot-idle { background: var(--dim); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .b-working { color: #a5f3fc; border-color: rgba(34, 211, 238, 0.55); background: var(--cyan-soft); }
+  .b-submitted { color: #fde68a; border-color: rgba(245, 158, 11, 0.55); background: var(--amber-soft); }
+  .b-completed { color: #a7f3d0; border-color: rgba(16, 185, 129, 0.55); background: var(--emerald-soft); }
+  .b-failed, .b-canceled { color: #fda4af; border-color: rgba(244, 63, 94, 0.55); background: var(--crimson-soft); }
+  .b-neutral { color: var(--muted); border-color: var(--border-hi); background: var(--card); }
+
+  /* 3-Column Matrix Layout (v2 Heritage) */
+  .matrix {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 430px;
+    grid-template-rows: minmax(380px, 1fr) auto;
+    gap: 12px; padding: 12px 16px 18px;
+    max-width: 1920px; margin: 0 auto;
+  }
+  @media (max-width: 1280px) {
+    .matrix { grid-template-columns: 1fr; grid-template-rows: auto; }
+  }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .panel-head {
+    padding: 8px 12px; border-bottom: 1px solid var(--border);
+    background: rgba(19, 26, 38, 0.8);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .panel-title { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+  /* Left Subworker & Task Queue */
+  .filter-bar { display: flex; gap: 4px; padding: 8px 10px 4px; flex-wrap: wrap; }
+  .f-btn {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 4px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+  }
+  .f-btn.active { color: var(--amber); border-color: var(--amber); background: var(--amber-soft); }
+  .queue-list { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; max-height: 540px; }
+  .w-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 4px;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .w-card:hover { background: var(--card-hi); border-color: var(--border-hi); }
+  .w-card.selected { border-color: var(--amber); background: rgba(245, 158, 11, 0.09); }
+  .w-card.st-failed, .w-card.st-canceled { border-color: rgba(244, 63, 94, 0.45); }
+  .w-card.st-working { border-color: rgba(34, 211, 238, 0.45); }
+  .w-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .w-agent { font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+  .w-title { color: var(--text); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .w-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); }
+  .w-err {
+    margin-top: 2px; padding: 3px 6px; border-radius: 4px;
+    background: var(--crimson-soft); border: 1px solid rgba(244, 63, 94, 0.35);
+    color: #fda4af; font-family: var(--mono); font-size: 10.5px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Center L->R Orchestration Canvas */
+  .canvas {
+    position: relative; flex: 1; min-height: 380px; padding: 18px 20px;
+    background-image: radial-gradient(rgba(138, 152, 174, 0.13) 1px, transparent 1px);
+    background-size: 18px 18px;
+    display: grid; grid-template-columns: 148px minmax(220px, 1fr) 164px; align-items: center; gap: 24px;
+  }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .wire { fill: none; stroke-width: 1.7; stroke-dasharray: 5 5; opacity: 0.78; }
+  .wire-anim { animation: flow 1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -20; } }
+
+  .prime-col { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .prime-diamond {
+    width: 62px; height: 62px; border: 2px solid var(--amber);
+    transform: rotate(45deg); display: grid; place-items: center;
+    background: rgba(245, 158, 11, 0.1);
+  }
+  .prime-inner { width: 24px; height: 24px; border: 1.5px solid var(--amber); background: rgba(245, 158, 11, 0.28); }
+  .prime-label { text-align: center; font-weight: 800; font-size: 10.5px; letter-spacing: 0.06em; color: var(--amber); margin-top: 6px; }
+
+  .mid-col, .right-col { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+  .c-node {
+    background: rgba(19, 26, 38, 0.95); border: 1px solid var(--border-hi);
+    border-radius: 6px; padding: 8px 10px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .c-node:hover { background: var(--card-hi); }
+  .c-node.selected { outline: 1.5px solid var(--amber); }
+  .c-node.st-working { border-color: var(--cyan); }
+  .c-node.st-submitted { border-color: var(--amber); }
+  .c-node.st-completed { border-color: var(--emerald); }
+  .c-node.st-failed, .c-node.st-canceled { border-color: var(--crimson); }
+  .c-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 700; }
+  .c-goal { font-size: 11px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-live {
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 6px; border-radius: 4px;
+    background: #090d14; border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .c-node.st-working .c-live { border-color: rgba(34, 211, 238, 0.35); color: #a5f3fc; }
+  .c-node.st-failed .c-live, .c-node.st-canceled .c-live { border-color: rgba(244, 63, 94, 0.4); color: #fda4af; }
+  .c-pbar { height: 4px; background: #0a0f18; border-radius: 999px; overflow: hidden; margin-top: 2px; }
+  .c-pfill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+
+  /* Vertical Todo Plan Timeline */
+  .plan-bar { height: 5px; background: #090d14; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .plan-fill { height: 100%; background: var(--emerald); transition: width 0.25s ease; }
+  .vtodo-list { display: flex; flex-direction: column; margin-top: 4px; }
+  .vtodo-item { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; position: relative; padding-bottom: 10px; }
+  .vtodo-item:last-child { padding-bottom: 0; }
+  .vtodo-rail { display: flex; flex-direction: column; align-items: center; }
+  .vtodo-node {
+    width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+    font-family: var(--mono); font-size: 10px; font-weight: 800; flex-shrink: 0;
+    border: 1.5px solid var(--border-hi); background: #0a0f18; color: var(--muted);
+  }
+  .vtodo-line { width: 1.5px; flex: 1; background: var(--border-hi); margin-top: 2px; min-height: 12px; }
+  .vtodo-item:last-child .vtodo-line { display: none; }
+  .vtodo-item.vs-done .vtodo-node { border-color: var(--emerald); background: var(--emerald-soft); color: #a7f3d0; }
+  .vtodo-item.vs-done .vtodo-line { background: rgba(16, 185, 129, 0.45); }
+  .vtodo-item.vs-in_progress .vtodo-node { border-color: var(--cyan); background: var(--cyan-soft); color: #a5f3fc; animation: pulse 1.2s ease-in-out infinite; }
+  .vtodo-item.vs-failed .vtodo-node { border-color: var(--crimson); background: var(--crimson-soft); color: #fda4af; }
+  .vtodo-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .vtodo-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .vtodo-title { font-size: 11.5px; font-weight: 600; color: var(--text); word-break: break-word; }
+  .vtodo-item.vs-done .vtodo-title { color: #a7f3d0; }
+  .vtodo-item.vs-in_progress .vtodo-title { color: #a5f3fc; font-weight: 700; }
+  .vtodo-item.vs-failed .vtodo-title { color: #fda4af; font-weight: 700; }
+  .vtodo-detail { font-family: var(--mono); font-size: 10.5px; color: var(--muted); word-break: break-word; }
+  .vtodo-item.vs-failed .vtodo-detail { color: #fda4af; }
+
+  /* Bottom Gantt */
+  .gantt-panel { grid-column: 1 / 3; }
+  @media (max-width: 1280px) { .gantt-panel { grid-column: 1; } }
+  .gantt { padding: 10px 14px; display: flex; flex-direction: column; gap: 5px; }
+  .g-row { display: grid; grid-template-columns: 170px 1fr 72px; align-items: center; gap: 10px; cursor: pointer; padding: 3px 6px; border-radius: 4px; }
+  .g-row:hover { background: var(--card); }
+  .g-row.selected { background: rgba(245, 158, 11, 0.1); }
+  .g-track { position: relative; height: 10px; background: #0a0e15; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+  .g-bar { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; min-width: 6px; }
+
+  /* Right Subworker Inspector */
+  .inspector { grid-column: 3; grid-row: 1 / 3; max-height: calc(100vh - 134px); position: sticky; top: 56px; }
+  @media (max-width: 1280px) { .inspector { grid-column: 1; grid-row: auto; position: static; max-height: none; } }
+  .insp-tabs { display: flex; border-bottom: 1px solid var(--border); background: rgba(13, 18, 27, 0.9); }
+  .insp-tab {
+    flex: 1; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    background: transparent; color: var(--muted); padding: 7px 6px; font-size: 11px; font-weight: 700;
+  }
+  .insp-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.02); }
+  .insp-tab.active { color: var(--amber); border-bottom-color: var(--amber); background: rgba(245, 158, 11, 0.06); }
+  .insp-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .kv-box { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+  .kv-k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kv-v { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text); margin-top: 2px; word-break: break-word; }
+
+  .sec-card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .sec-card.sec-fail { border-color: rgba(244, 63, 94, 0.65); background: rgba(244, 63, 94, 0.08); }
+  .sec-card.sec-ok { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.06); }
+  .sec-card.sec-work { border-color: rgba(34, 211, 238, 0.5); background: rgba(34, 211, 238, 0.06); }
+  .sec-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+  .sec-card.sec-fail .sec-lbl { color: #fda4af; }
+  .sec-card.sec-ok .sec-lbl { color: #a7f3d0; }
+  .sec-card.sec-work .sec-lbl { color: #a5f3fc; }
+
+  pre {
+    margin: 0; padding: 8px 10px; border-radius: 5px; background: #070a0f; border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto;
+  }
+  .msg-item { border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; background: var(--card); display: flex; flex-direction: column; gap: 5px; }
+  .msg-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+
+  /* Read-only Live TTY Terminal */
+  .tty-shell { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 360px; }
+  .tty-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    padding: 6px 8px; border-radius: 6px; background: #0c121e; border: 1px solid var(--border-hi);
+  }
+  .tty-meta { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); min-width: 0; }
+  .tty-actions { display: flex; align-items: center; gap: 4px; }
+  .tty-actions button { padding: 2px 7px; font-size: 10.5px; }
+  .tty-screen {
+    flex: 1; min-height: 300px; max-height: calc(100vh - 280px); overflow-y: auto;
+    padding: 10px 12px; border-radius: 6px; background: #05080d; border: 1px solid var(--border-hi);
+    font-family: var(--mono); font-size: 11px; line-height: 1.48; color: #dbe7f5;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .tty-line { margin: 0; }
+  .ansi-bold { font-weight: 700; }
+  .ansi-dim { opacity: 0.72; }
+  .ansi-31 { color: #fb7185; }
+  .ansi-32 { color: #34d399; }
+  .ansi-33 { color: #fbbf24; }
+  .ansi-34 { color: #60a5fa; }
+  .ansi-35 { color: #c084fc; }
+  .ansi-36 { color: #22d3ee; }
+  .ansi-37 { color: #e2e8f0; }
+  .ansi-90 { color: #7c8da6; }
+  .ansi-91 { color: #fda4af; }
+  .ansi-92 { color: #6ee7b7; }
+  .ansi-93 { color: #fde68a; }
+  .ansi-94 { color: #93c5fd; }
+  .ansi-95 { color: #d8b4fe; }
+  .ansi-96 { color: #67e8f9; }
+  .ansi-97 { color: #f8fafc; }
+
+  /* Modal Dialog (no native confirm) */
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 14px 16px; max-width: 420px; width: 92%;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <button id="jobsDrawerBtn" class="drawer-btn" title="작업 목록 열기" aria-label="작업 목록 열기"><span class="drawer-icon"></span></button>
+    <div class="diamond-logo"></div>
+    <span class="brand-title">DOK3 <span>//</span> v4</span>
+    <button id="currentJobPill" class="current-job-pill" title="작업 전환">
+      <span id="currentJobDot" class="dot dot-idle"></span>
+      <span id="currentJobName">작업 없음</span>
+    </button>
+    <nav class="ver-nav" aria-label="UI 버전">
+      <a href="/v1/ui">v1</a>
+      <a href="/v2/ui">v2</a>
+      <a href="/v3/ui">v3</a>
+      <a href="/v4/ui" aria-current="page">v4</a>
+    </nav>
+  </div>
+  <div class="hud">
+    <span class="hud-metric">진행률<b id="hudSync">0%</b></span>
+    <span class="hud-metric">실행 중<b id="hudWorking" class="c-cyan">0</b></span>
+    <span class="hud-metric">완료<b id="hudDone" class="c-emerald">0</b></span>
+    <span class="hud-metric">실패<b id="hudFailed" class="c-crimson">0</b></span>
+    <span class="hud-metric">풀<b id="hudPool">0/∞</b></span>
+  </div>
+  <div class="controls">
+    <label class="muted" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="showMsgTasksToggle" />알림 포함</label>
+    <label class="muted" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="autoToggle" checked />AUTO 2S</label>
+    <button id="refreshBtn">동기화</button>
+    <button id="tokenToggleBtn">토큰</button>
+    <button id="abortAllBtn" class="btn-danger">전체 중단</button>
+  </div>
+</header>
+
+<div id="tokenBar" class="token-bar hidden">
+  <span class="muted">Bearer Token:</span>
+  <input id="tokenInput" type="password" placeholder="A2A_SERVER_TOKEN 입력" />
+  <button id="saveTokenBtn">저장</button>
+  <button id="clearTokenBtn">초기화</button>
+</div>
+<div id="errorBanner" class="error-banner"></div>
+
+<!-- Slide-out Top-Level Jobs Drawer -->
+<div id="drawerBackdrop" class="drawer-backdrop"></div>
+<aside id="jobsDrawer" class="jobs-drawer" aria-label="작업 목록">
+  <div class="drawer-head">
+    <span class="panel-title">작업 목록</span>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="drawerJobCount" class="mono muted">0</span>
+      <button id="closeDrawerBtn" style="padding:2px 7px;font-size:11px;">닫기</button>
+    </div>
+  </div>
+  <div id="jobsDrawerList" class="drawer-list"></div>
+</aside>
+
+<!-- Goal & Active Orchestrator Strip -->
+<section id="goalStrip" class="goal-strip">
+  <div class="orch-box">
+    <span class="goal-label">ORCHESTRATOR</span>
+    <div class="orch-row">
+      <span id="orchDot" class="dot dot-idle"></span>
+      <span id="orchLeader" class="orch-leader">-</span>
+      <span id="orchBadge" class="badge b-neutral">-</span>
+    </div>
+    <div id="orchRole" class="mono muted">-</div>
+  </div>
+  <div class="goal-main">
+    <span class="goal-label">GOAL · 현재 목표 및 실행 태스크</span>
+    <div id="goalHeadline" class="goal-text">활성 목표 없음</div>
+    <div id="activeChips" class="active-chips"></div>
+  </div>
+  <div id="goalCounts" class="goal-counts"></div>
+</section>
+
+<main class="matrix">
+  <!-- Left Subworker & Task Queue -->
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title">서브워커 · 태스크 목록</span>
+      <span id="queueCount" class="mono muted">0</span>
+    </div>
+    <div id="filterBar" class="filter-bar">
+      <button class="f-btn active" data-filter="all">전체</button>
+      <button class="f-btn" data-filter="working">실행 중</button>
+      <button class="f-btn" data-filter="failed">실패·중단</button>
+      <button class="f-btn" data-filter="completed">완료</button>
+    </div>
+    <div id="queueList" class="queue-list"></div>
+  </section>
+
+  <!-- Center L->R Orchestration Canvas -->
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title">오케스트레이션 플로우 캔버스</span>
+      <span id="generatedAt" class="mono muted">-</span>
+    </div>
+    <div id="canvas" class="canvas">
+      <svg id="wiresSvg" class="wires"></svg>
+      <div class="prime-col">
+        <div id="primeNode" class="prime-diamond"><div class="prime-inner"></div></div>
+        <div class="prime-label">ORCHESTRATOR<div id="primeLeader" class="mono muted" style="font-weight:400;margin-top:2px;">-</div></div>
+      </div>
+      <div id="midCol" class="mid-col"></div>
+      <div id="rightCol" class="right-col"></div>
+    </div>
+  </section>
+
+  <!-- Right Subworker Inspector -->
+  <aside id="subworkerInspector" class="panel inspector">
+    <div class="panel-head">
+      <span class="panel-title">서브워커 상세 인스펙터</span>
+      <span id="detailTitle" class="mono muted">-</span>
+    </div>
+    <div class="insp-tabs">
+      <button class="insp-tab active" data-tab="overview">개요·결과</button>
+      <button class="insp-tab" data-tab="tty">라이브 TTY</button>
+      <button class="insp-tab" data-tab="messages">메시지</button>
+      <button class="insp-tab" data-tab="agents">워커 목록</button>
+      <button class="insp-tab" data-tab="raw">원시 JSON</button>
+    </div>
+    <div id="detailBox" class="insp-body">
+      <div class="muted" style="padding:20px;text-align:center;">좌측 목록 또는 캔버스에서 서브워커 선택</div>
+    </div>
+  </aside>
+
+  <!-- Bottom Gantt -->
+  <section class="panel gantt-panel">
+    <div class="panel-head">
+      <span class="panel-title">병렬 실행 타임라인</span>
+      <span id="ganttSpan" class="mono muted">-</span>
+    </div>
+    <div id="ganttBox" class="gantt"></div>
+  </section>
+</main>
+
+<dialog id="confirmDialog">
+  <div id="confirmTitle" style="font-weight:800;font-size:13px;margin-bottom:6px;">작업 중단 확인</div>
+  <div id="confirmBody" class="muted"></div>
+  <div class="dlg-actions">
+    <button id="confirmCancelBtn">취소</button>
+    <button id="confirmOkBtn" class="btn-danger">중단 실행</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const TOKEN_KEY = "dok3_a2a_token";
+  const $ = (id) => document.getElementById(id);
+
+  let snapshot = null;
+  let selectedRunId = "";
+  let selectedTaskId = "";
+  let selectedDetail = null;
+  let activeFilter = "all";
+  let activeTab = "overview";
+  let taskDetailCache = {};
+  let timer = null;
+  let pendingConfirmFn = null;
+  let ttyAbort = null;
+  let ttyTaskId = "";
+  let ttyAutoScroll = true;
+  let ttyLineCount = 0;
+
+  const savedToken = localStorage.getItem(TOKEN_KEY) || "";
+  $("tokenInput").value = savedToken;
+  $("tokenToggleBtn").onclick = () => $("tokenBar").classList.toggle("hidden");
+  $("saveTokenBtn").onclick = () => {
+    const v = $("tokenInput").value.trim();
+    if (v) { localStorage.setItem(TOKEN_KEY, v); $("tokenBar").classList.add("hidden"); }
+    else localStorage.removeItem(TOKEN_KEY);
+    refresh();
+  };
+  $("clearTokenBtn").onclick = () => {
+    localStorage.removeItem(TOKEN_KEY);
+    $("tokenInput").value = "";
+    $("tokenBar").classList.remove("hidden");
+    refresh();
+  };
+
+  function openConfirm(title, body, onOk) {
+    $("confirmTitle").textContent = title;
+    $("confirmBody").textContent = body;
+    pendingConfirmFn = onOk;
+    $("confirmDialog").showModal();
+  }
+  $("confirmCancelBtn").onclick = () => { pendingConfirmFn = null; $("confirmDialog").close(); };
+  $("confirmOkBtn").onclick = async () => {
+    const fn = pendingConfirmFn;
+    pendingConfirmFn = null;
+    $("confirmDialog").close();
+    if (fn) await fn();
+  };
+
+  function authHeaders() {
+    const t = localStorage.getItem(TOKEN_KEY) || "";
+    return t ? { "Authorization": "Bearer " + t } : {};
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function toMs(ts) {
+    if (!ts) return 0;
+    if (typeof ts === "number") return ts < 1e12 ? ts * 1000 : ts;
+    const d = new Date(ts).getTime();
+    return isNaN(d) ? 0 : d;
+  }
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    const h = Math.floor(m / 60);
+    if (h > 0) return `${h}h ${m % 60}m`;
+    return m > 0 ? `${m}m ${s % 60}s` : `${s}s`;
+  }
+  function shortTime(ts) {
+    const ms = toMs(ts);
+    return ms ? new Date(ms).toLocaleTimeString() : "-";
+  }
+  function stateLabel(st) {
+    if (st === "working") return "실행 중";
+    if (st === "submitted") return "대기";
+    if (st === "completed") return "완료";
+    if (st === "failed") return "실패";
+    if (st === "canceled") return "중단";
+    if (st === "input-required") return "확인 필요";
+    return st || "미상";
+  }
+  function stateColor(st) {
+    if (st === "working") return "#22d3ee";
+    if (st === "submitted") return "#f59e0b";
+    if (st === "completed") return "#10b981";
+    if (st === "input-required") return "#f59e0b";
+    return "#f43f5e";
+  }
+  function badgeClass(st) {
+    if (st === "working") return "b-working";
+    if (st === "submitted" || st === "input-required") return "b-submitted";
+    if (st === "completed") return "b-completed";
+    if (st === "failed" || st === "canceled") return "b-failed";
+    return "b-neutral";
+  }
+  function dotClass(st) {
+    if (st === "working") return "dot-working";
+    if (st === "submitted" || st === "input-required") return "dot-submitted";
+    if (st === "completed") return "dot-completed";
+    if (st === "failed" || st === "canceled") return "dot-failed";
+    return "dot-idle";
+  }
+  function extractGoal(detail, fallbackTask) {
+    const job = detail?.job || {};
+    const prompt = job.prompt || "";
+    if (prompt) {
+      const m = prompt.match(/(?:^|\n)##\s*목표\s*\n+([^\n#]+)/);
+      if (m && m[1].trim()) return m[1].trim();
+      const m2 = prompt.match(/(?:^|\n)목표\s*:\s*([^\n]+)/);
+      if (m2 && m2[1].trim()) return m2[1].trim();
+      const firstLine = prompt.split("\n").map((x) => x.trim()).find((x) => x && !x.startsWith("#"));
+      if (firstLine) return firstLine;
+    }
+    const title = (detail?.title || fallbackTask?.title || "").replace(/^##\s*목표\s*/i, "").trim();
+    return title || fallbackTask?.task_id || "-";
+  }
+  function extractFailureReasons(detail) {
+    if (!detail) return [];
+    const reasons = [];
+    const job = detail.job || {};
+    if (job.last_error) reasons.push({ label: "오류 (last_error)", text: job.last_error });
+    if (job.error) reasons.push({ label: "오류 (job.error)", text: job.error });
+    if (detail.error) reasons.push({ label: "태스크 오류", text: detail.error });
+    if (job.stop_reason && !["done", "completed", "queued", ""].includes(job.stop_reason)) {
+      reasons.push({ label: "종료 사유 (stop_reason)", text: job.stop_reason });
+    }
+    if (job.verdict && String(job.verdict).toLowerCase().includes("fail")) {
+      reasons.push({ label: "판정 (verdict)", text: String(job.verdict) });
+    }
+    if (job.last_verify_output) {
+      reasons.push({ label: "검증 실패 출력 (verify)", text: job.last_verify_output });
+    }
+    const msgs = detail.messages || [];
+    const errMsgs = msgs.filter((m) => {
+      const c = String(m.content || m.body || "");
+      return m.intent === "error" || /실패|오류|error|failed|denied|timeout|불가/i.test(c);
+    });
+    if (!reasons.length && (detail.state === "failed" || detail.state === "canceled") && errMsgs.length) {
+      const last = errMsgs[errMsgs.length - 1];
+      reasons.push({ label: `실패 보고 (${last.from_agent || last.from || "-"})`, text: last.content || last.body || "" });
+    }
+    if (!reasons.length && detail.state === "canceled") {
+      reasons.push({ label: "중단 상태", text: detail.result || "사용자 또는 오케스트레이터에 의해 중단됨" });
+    }
+    if (!reasons.length && detail.state === "failed") {
+      reasons.push({ label: "실패 상태", text: detail.result || "상세 오류 필드 미기록 (메시지 탭 확인)" });
+    }
+    return reasons;
+  }
+  function extractCompletionResult(detail) {
+    if (!detail) return "";
+    if (detail.result) return String(detail.result);
+    const msgs = detail.messages || [];
+    const reply = [...msgs].reverse().find((m) => m.intent === "reply");
+    if (reply) return String(reply.content || reply.body || "");
+    const syncs = msgs.filter((m) => m.intent === "sync");
+    if (syncs.length) return String(syncs[syncs.length - 1].content || syncs[syncs.length - 1].body || "");
+    return "";
+  }
+  function planSummary(det, fallbackTask) {
+    const plan = det?.plan || [];
+    if (plan.length) {
+      const done = plan.filter((s) => s.status === "done").length;
+      const cur = plan.find((s) => s.status === "in_progress") || plan.find((s) => s.status === "failed") || plan.find((s) => s.status === "pending");
+      return { done, total: plan.length, pct: Math.round((done / plan.length) * 100), current: cur, plan };
+    }
+    const done = fallbackTask?.plan_done || 0;
+    const total = fallbackTask?.plan_total || 0;
+    return { done, total, pct: total ? Math.round((done / total) * 100) : 0, current: null, plan: [] };
+  }
+  function liveActionText(det, fallbackTask) {
+    if (det?.live_action) return det.live_action;
+    const msgs = det?.messages || [];
+    const syncs = msgs.filter((m) => m.intent === "sync");
+    if (syncs.length) return String(syncs[syncs.length - 1].content || "").split("\n")[0];
+    const ps = planSummary(det, fallbackTask);
+    if (ps.current) return ps.current.detail || ps.current.title;
+    if (fallbackTask?.phase) return `${fallbackTask.phase} 단계`;
+    return stateLabel(det?.state || fallbackTask?.state);
+  }
+  function renderVerticalPlan(det, fallbackTask) {
+    const ps = planSummary(det, fallbackTask);
+    if (!ps.plan.length) {
+      return `<div id="verticalPlanCard" class="sec-card"><div class="sec-lbl"><span>TO-DO</span><span class="mono">${ps.done}/${ps.total}</span></div><div class="muted">로딩 중</div></div>`;
+    }
+    const iconFor = (st) => st === "done" ? "V" : st === "in_progress" ? "*" : st === "failed" ? "X" : "-";
+    const lblFor = (st) => st === "done" ? "완료" : st === "in_progress" ? "진행 중" : st === "failed" ? "실패" : st === "skipped" ? "생략" : "대기";
+    const fillCol = ps.plan.some((s) => s.status === "failed") ? "#f43f5e" : ps.pct === 100 ? "#10b981" : "#22d3ee";
+    return `
+      <div id="verticalPlanCard" class="sec-card">
+        <div class="sec-lbl"><span>TO-DO</span><span class="mono">${ps.done}/${ps.total} (${ps.pct}%)</span></div>
+        <div class="plan-bar"><div class="plan-fill" style="width:${ps.pct}%;background:${fillCol};"></div></div>
+        <div class="vtodo-list">
+          ${ps.plan.map((s) => `
+            <div class="vtodo-item vs-${esc(s.status || "pending")}">
+              <div class="vtodo-rail">
+                <div class="vtodo-node">${iconFor(s.status)}</div>
+                <div class="vtodo-line"></div>
+              </div>
+              <div class="vtodo-body">
+                <div class="vtodo-top">
+                  <span class="vtodo-title">${esc(s.title)}</span>
+                  <span class="mono muted">${lblFor(s.status)}</span>
+                </div>
+                ${s.detail ? `<div class="vtodo-detail">${esc(s.detail)}</div>` : ""}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>`;
+  }
+  function showError(msg) {
+    const el = $("errorBanner");
+    el.style.display = msg ? "block" : "none";
+    el.textContent = msg || "";
+  }
+
+  function realWorkerTasks() {
+    const raw = snapshot?.tasks || [];
+    const showAll = $("showMsgTasksToggle")?.checked;
+    let base = showAll ? raw : raw.filter((t) => t.has_job || t.phase || t.state === "working");
+    if (selectedRunId && selectedRunId !== "__all__") {
+      const run = (snapshot?.runs || []).find((r) => r.run_id === selectedRunId);
+      if (run && Array.isArray(run.task_ids)) {
+        const allow = new Set(run.task_ids);
+        base = base.filter((t) => allow.has(t.task_id));
+      }
+    }
+    const order = { working: 0, "input-required": 1, failed: 2, submitted: 3, completed: 4, canceled: 5 };
+    return [...base].sort((a, b) => {
+      const oa = order[a.state] ?? 9;
+      const ob = order[b.state] ?? 9;
+      if (oa !== ob) return oa - ob;
+      return toMs(b.updated_at) - toMs(a.updated_at);
+    });
+  }
+  function filteredTasks() {
+    const all = realWorkerTasks();
+    if (activeFilter === "working") return all.filter((t) => t.state === "working" || t.state === "submitted");
+    if (activeFilter === "failed") return all.filter((t) => t.state === "failed" || t.state === "canceled" || t.state === "input-required");
+    if (activeFilter === "completed") return all.filter((t) => t.state === "completed");
+    return all;
+  }
+
+  async function fetchTaskDetail(taskId) {
+    const res = await fetch("/a2a", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tasks/get", params: { task_id: taskId } })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error?.message || data.error || `HTTP ${res.status}`);
+    const r = data.result || {};
+    const detail = r.task ? { ...r, ...r.task, messages: r.messages || r.task.messages || [] } : r;
+    taskDetailCache[taskId] = detail;
+    return detail;
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch("/monitor/snapshot", { headers: authHeaders() });
+      if (res.status === 401) $("tokenBar").classList.remove("hidden");
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      snapshot = await res.json();
+      showError("");
+
+      const runs = snapshot.runs || [];
+      if (!selectedRunId || (selectedRunId !== "__all__" && !runs.some((r) => r.run_id === selectedRunId))) {
+        selectedRunId = runs.length ? runs[0].run_id : "__all__";
+      }
+
+      const tasks = realWorkerTasks();
+      if (!selectedTaskId || !tasks.some((t) => t.task_id === selectedTaskId)) {
+        const running = tasks.find((t) => t.state === "working");
+        const attention = tasks.find((t) => t.state === "failed" || t.state === "input-required");
+        selectedTaskId = (running || attention || tasks[0])?.task_id || "";
+      }
+
+      // Pre-fetch details for top visible worker tasks (up to 8) for goal/plan/live_action
+      const preloadIds = tasks.slice(0, 8).map((t) => t.task_id);
+      if (selectedTaskId && !preloadIds.includes(selectedTaskId)) preloadIds.unshift(selectedTaskId);
+      await Promise.all(preloadIds.map((id) => fetchTaskDetail(id).catch(() => null)));
+      selectedDetail = selectedTaskId ? (taskDetailCache[selectedTaskId] || null) : null;
+
+      render();
+    } catch (e) {
+      showError("스냅샷 조회 실패: " + e.message);
+    }
+  }
+
+  function render() {
+    if (!snapshot) return;
+    $("generatedAt").textContent = shortTime(snapshot.generated_at);
+
+    const runs = snapshot.runs || [];
+    $("drawerJobCount").textContent = `${runs.length}건`;
+    const activeRun = runs.find((r) => r.run_id === selectedRunId);
+    if (selectedRunId === "__all__" && runs.length) {
+      $("currentJobName").textContent = `전체 작업 (${runs.length})`;
+      $("currentJobDot").className = "dot dot-idle";
+    } else if (activeRun) {
+      $("currentJobName").textContent = activeRun.label;
+      $("currentJobDot").className = `dot ${dotClass(activeRun.status === "attention" ? "input-required" : activeRun.status)}`;
+    } else {
+      $("currentJobName").textContent = "작업 없음";
+      $("currentJobDot").className = "dot dot-idle";
+    }
+
+    $("jobsDrawerList").innerHTML = (runs.length ? [
+      ...runs.map((r) => `
+        <div class="job-row ${r.run_id === selectedRunId ? "active" : ""}" data-run="${esc(r.run_id)}">
+          <div class="job-row-top">
+            <span class="w-agent" style="min-width:0;overflow:hidden;">
+              <span class="dot ${dotClass(r.status === "attention" ? "input-required" : r.status)}"></span>
+              <span class="job-row-title">${esc(r.label)}</span>
+            </span>
+            <span class="badge ${badgeClass(r.status === "attention" ? "input-required" : r.status)}">${esc(stateLabel(r.status === "attention" ? "input-required" : r.status))}</span>
+          </div>
+          <div class="job-row-meta">
+            <span>지휘 ${esc(r.leader || "-")} · 워커 ${r.task_ids.length} · TODO ${r.plan_done}/${r.plan_total}</span>
+            <span>${esc(shortTime(r.updated_at))}</span>
+          </div>
+        </div>
+      `),
+      `<div class="job-row ${selectedRunId === "__all__" ? "active" : ""}" data-run="__all__">
+        <div class="job-row-top">
+          <span class="job-row-title">전체 작업 통합 보기</span>
+          <span class="mono muted">${runs.length}개 작업</span>
+        </div>
+      </div>`
+    ].join("") : `<div class="muted" style="padding:20px;text-align:center;">등록된 작업 없음</div>`);
+
+    const allTasks = realWorkerTasks();
+    const working = allTasks.filter((t) => t.state === "working");
+    const submitted = allTasks.filter((t) => t.state === "submitted");
+    const completed = allTasks.filter((t) => t.state === "completed");
+    const failed = allTasks.filter((t) => t.state === "failed" || t.state === "canceled" || t.state === "input-required");
+    const pct = allTasks.length ? Math.round((completed.length / allTasks.length) * 100) : 0;
+
+    $("hudSync").textContent = `${pct}% (${completed.length}/${allTasks.length})`;
+    $("hudWorking").textContent = String(working.length);
+    $("hudDone").textContent = String(completed.length);
+    $("hudFailed").textContent = String(failed.length);
+    const pool = snapshot.pool || {};
+    $("hudPool").textContent = `${pool.running ?? working.length}/${pool.max_total ?? "∞"}`;
+
+    // Goal Strip & Orchestrator
+    const coord = snapshot.coordinator || {};
+    const leaderId = coord.leader || "-";
+    const leaderAgent = (snapshot.agents || []).find((a) => a.id === leaderId);
+    $("orchLeader").textContent = leaderId;
+    $("primeLeader").textContent = `${leaderId} · T${coord.term ?? 0}`;
+    const coordActive = coord.status === "active";
+    $("orchDot").className = `dot ${coordActive ? "dot-working" : "dot-failed"}`;
+    $("orchBadge").className = `badge ${coordActive ? "b-completed" : "b-failed"}`;
+    $("orchBadge").textContent = coord.status || "none";
+    $("orchRole").textContent = leaderAgent?.role || coord.reason || "-";
+
+    const focusTask = working[0] || allTasks.find((t) => t.task_id === selectedTaskId) || allTasks[0];
+    const focusDetail = focusTask ? taskDetailCache[focusTask.task_id] : null;
+    $("goalHeadline").textContent = focusTask ? extractGoal(focusDetail, focusTask) : "활성 목표 없음";
+
+    $("activeChips").innerHTML = working.map((t) => `
+      <span class="active-chip" data-pick="${esc(t.task_id)}">
+        <span class="dot dot-working"></span>
+        <span>${esc(t.assignee)} · ${esc(t.task_id)}</span>
+        <span class="elapsed-lbl" data-created="${esc(t.created_at || "")}" data-state="working">${fmtDur(Date.now() - toMs(t.created_at))}</span>
+      </span>
+    `).join("") || `<span class="mono muted">현재 실행 중인 태스크 없음</span>`;
+
+    $("goalCounts").innerHTML = `
+      <span class="stat-pill" data-set-filter="working"><span class="dot dot-working"></span>실행 ${working.length} · 대기 ${submitted.length}</span>
+      <span class="stat-pill" data-set-filter="completed"><span class="dot dot-completed"></span>완료 ${completed.length}</span>
+      <span class="stat-pill" data-set-filter="failed"><span class="dot dot-failed"></span>실패·중단 ${failed.length}</span>
+    `;
+
+    // Left Queue
+    const list = filteredTasks();
+    $("queueCount").textContent = `${list.length} / ${allTasks.length}`;
+    $("queueList").innerHTML = list.map((t) => {
+      const det = taskDetailCache[t.task_id];
+      const goal = extractGoal(det, t);
+      const errs = extractFailureReasons(det);
+      const ps = planSummary(det, t);
+      const live = liveActionText(det, t);
+      const isWorking = t.state === "working";
+      const dur = isWorking ? fmtDur(Date.now() - toMs(t.created_at)) : fmtDur(toMs(t.updated_at) - toMs(t.created_at));
+      return `
+        <div class="w-card st-${esc(t.state)} ${t.task_id === selectedTaskId ? "selected" : ""}" data-id="${esc(t.task_id)}">
+          <div class="w-top">
+            <span class="w-agent"><span class="dot ${dotClass(t.state)}"></span>${esc(t.assignee || "worker")}</span>
+            <div style="display:flex;align-items:center;gap:4px;">
+              ${ps.total ? `<span class="mono muted">${ps.done}/${ps.total}</span>` : ""}
+              <span class="badge ${badgeClass(t.state)}">${esc(stateLabel(t.state))}</span>
+            </div>
+          </div>
+          <div class="w-title">${esc(goal)}</div>
+          <div class="w-meta mono">
+            <span>${esc(t.task_id)}</span>
+            <span class="elapsed-lbl" data-created="${esc(t.created_at || "")}" data-state="${esc(t.state)}">${esc(dur)}</span>
+          </div>
+          ${isWorking ? `<div class="c-live"><span class="dot dot-working"></span><span>${esc(live)}</span></div>` : ""}
+          ${errs.length ? `<div class="w-err">실패: ${esc(errs[0].text)}</div>` : ""}
+        </div>`;
+    }).join("") || `<div class="muted" style="padding:18px;text-align:center;">표시할 태스크 없음</div>`;
+
+    // Center Canvas Nodes (up to 7 from filtered list — live activity + plan progress)
+    const canvasTasks = list.slice(0, 7);
+    $("midCol").innerHTML = canvasTasks.map((t) => {
+      const det = taskDetailCache[t.task_id];
+      const goal = extractGoal(det, t);
+      const ps = planSummary(det, t);
+      const live = liveActionText(det, t);
+      const barCol = stateColor(t.state);
+      const isWorking = t.state === "working";
+      const dur = isWorking ? fmtDur(Date.now() - toMs(t.created_at)) : fmtDur(toMs(t.updated_at) - toMs(t.created_at));
+      return `
+        <div class="c-node st-${esc(t.state)} ${t.task_id === selectedTaskId ? "selected" : ""}" data-mid="${esc(t.task_id)}" data-id="${esc(t.task_id)}">
+          <div class="c-head">
+            <span class="w-agent"><span class="dot ${dotClass(t.state)}"></span>${esc(t.assignee || "worker")}</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              ${ps.total ? `<span class="mono muted">TODO ${ps.done}/${ps.total}</span>` : ""}
+              <span class="badge ${badgeClass(t.state)}">${esc(stateLabel(t.state))}</span>
+            </div>
+          </div>
+          <div class="c-goal">${esc(goal)}</div>
+          <div class="c-live">
+            <span class="dot ${dotClass(t.state)}"></span>
+            <span style="overflow:hidden;text-overflow:ellipsis;">${esc(live)}</span>
+          </div>
+          <div class="c-pbar"><div class="c-pfill" style="width:${ps.total ? ps.pct : (t.state === "completed" ? 100 : isWorking ? 35 : 10)}%;background:${barCol};"></div></div>
+          <div class="w-meta mono">
+            <span>${esc(t.task_id)}</span>
+            <span class="elapsed-lbl" data-created="${esc(t.created_at || "")}" data-state="${esc(t.state)}">${esc(dur)}</span>
+          </div>
+        </div>`;
+    }).join("") || `<div class="muted" style="text-align:center;">노드 없음</div>`;
+
+    const rightBuckets = [
+      { key: "working", filter: "working", label: "실행 · 대기", color: "#22d3ee", count: working.length + submitted.length },
+      { key: "completed", filter: "completed", label: "완료 검증", color: "#10b981", count: completed.length },
+      { key: "failed", filter: "failed", label: "실패 · 중단", color: "#f43f5e", count: failed.length }
+    ];
+    $("rightCol").innerHTML = rightBuckets.map((g) => `
+      <div class="c-node" data-right="${g.key}" data-set-filter="${g.filter}" style="border-color:${g.color};">
+        <div class="c-head">
+          <span style="color:var(--text);">${g.label}</span>
+          <span class="mono" style="color:${g.color};font-size:13px;">${g.count}</span>
+        </div>
+      </div>
+    `).join("");
+
+    renderGantt(canvasTasks);
+    renderInspector();
+    bindClicks();
+    requestAnimationFrame(drawWires);
+  }
+
+  function renderGantt(tasks) {
+    if (!tasks.length) { $("ganttBox").innerHTML = `<div class="muted">타임라인 데이터 없음</div>`; return; }
+    const now = Date.now();
+    const rows = tasks.map((t) => ({
+      t,
+      s: toMs(t.created_at) || now - 60000,
+      e: t.state === "working" ? now : (toMs(t.updated_at) || now)
+    }));
+    const minS = Math.min(...rows.map((x) => x.s));
+    const maxE = Math.max(...rows.map((x) => x.e), minS + 1000);
+    const span = maxE - minS;
+    $("ganttSpan").textContent = `${fmtDur(span)} 구간`;
+
+    $("ganttBox").innerHTML = rows.map(({ t, s, e }) => {
+      const left = ((s - minS) / span) * 100;
+      const width = Math.max(2, ((e - s) / span) * 100);
+      const col = stateColor(t.state);
+      return `
+        <div class="g-row ${t.task_id === selectedTaskId ? "selected" : ""}" data-id="${esc(t.task_id)}">
+          <span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.assignee)} · ${esc(t.task_id)}</span>
+          <div class="g-track"><div class="g-bar" style="left:${left}%;width:${width}%;background:${col};"></div></div>
+          <span class="mono muted" style="text-align:right;">${fmtDur(e - s)}</span>
+        </div>`;
+    }).join("");
+  }
+
+  function drawWires() {
+    const svg = $("wiresSvg");
+    const canvas = $("canvas");
+    const prime = $("primeNode");
+    if (!svg || !canvas || !prime) return;
+    const cR = canvas.getBoundingClientRect();
+    const pR = prime.getBoundingClientRect();
+    const px = pR.right - cR.left;
+    const py = pR.top - cR.top + pR.height / 2;
+
+    const paths = [];
+    document.querySelectorAll("[data-mid]").forEach((m) => {
+      const mR = m.getBoundingClientRect();
+      const mxL = mR.left - cR.left;
+      const mxR = mR.right - cR.left;
+      const my = mR.top - cR.top + mR.height / 2;
+      const isW = m.classList.contains("st-working");
+      const isDone = m.classList.contains("st-completed");
+      const isSub = m.classList.contains("st-submitted");
+      const col = isW ? "#22d3ee" : isDone ? "#10b981" : isSub ? "#f59e0b" : "#f43f5e";
+      const cx1 = (px + mxL) / 2;
+      paths.push(`<path class="wire ${isW ? "wire-anim" : ""}" d="M ${px} ${py} C ${cx1} ${py}, ${cx1} ${my}, ${mxL} ${my}" stroke="#f59e0b" />`);
+
+      const targetKey = (isW || isSub) ? "working" : isDone ? "completed" : "failed";
+      const rNode = document.querySelector(`[data-right="${targetKey}"]`);
+      if (rNode) {
+        const rR = rNode.getBoundingClientRect();
+        const rx = rR.left - cR.left;
+        const ry = rR.top - cR.top + rR.height / 2;
+        const cx2 = (mxR + rx) / 2;
+        paths.push(`<path class="wire ${isW ? "wire-anim" : ""}" d="M ${mxR} ${my} C ${cx2} ${my}, ${cx2} ${ry}, ${rx} ${ry}" stroke="${col}" />`);
+      }
+    });
+    svg.innerHTML = paths.join("");
+  }
+
+  function stopTTYStream() {
+    if (ttyAbort) {
+      ttyAbort.abort();
+      ttyAbort = null;
+    }
+    ttyTaskId = "";
+    ttyLineCount = 0;
+  }
+
+  function ansiToHtml(raw) {
+    const text = String(raw ?? "");
+    const re = /\x1b\[([0-9;]*)m/g;
+    let out = "";
+    let last = 0;
+    let open = false;
+    let classes = new Set();
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) out += esc(text.slice(last, m.index));
+      last = re.lastIndex;
+      if (open) { out += "</span>"; open = false; }
+      const codes = (m[1] || "0").split(";").filter(Boolean);
+      if (!codes.length || codes.includes("0")) {
+        classes.clear();
+      } else {
+        for (const c of codes) {
+          if (c === "1") classes.add("ansi-bold");
+          else if (c === "2") classes.add("ansi-dim");
+          else if (/^(3[1-7]|9[0-7])$/.test(c)) {
+            for (const prev of Array.from(classes)) {
+              if (/^ansi-(3[1-7]|9[0-7])$/.test(prev)) classes.delete(prev);
+            }
+            classes.add("ansi-" + c);
+          }
+        }
+      }
+      if (classes.size) {
+        out += `<span class="${Array.from(classes).join(" ")}">`;
+        open = true;
+      }
+    }
+    if (last < text.length) out += esc(text.slice(last));
+    if (open) out += "</span>";
+    return out;
+  }
+
+  function appendTTYLine(raw) {
+    const screen = $("ttyScreen");
+    if (!screen) return;
+    const div = document.createElement("div");
+    div.className = "tty-line";
+    div.innerHTML = ansiToHtml(raw);
+    screen.appendChild(div);
+    ttyLineCount++;
+    while (ttyLineCount > 1000 && screen.firstChild) {
+      screen.removeChild(screen.firstChild);
+      ttyLineCount--;
+    }
+    if (ttyAutoScroll) screen.scrollTop = screen.scrollHeight;
+  }
+
+  function setTTYBadge(label, cls) {
+    const el = $("ttyStatusBadge");
+    if (!el) return;
+    el.className = "badge " + cls;
+    el.textContent = label;
+  }
+
+  async function startTTYStream(taskId) {
+    stopTTYStream();
+    if (!taskId) return;
+    ttyTaskId = taskId;
+    const box = $("detailBox");
+    box.innerHTML = `
+      <div class="tty-shell">
+        <div class="tty-bar">
+          <div class="tty-meta">
+            <span id="ttyStatusBadge" class="badge b-working">연결 중</span>
+            <span id="ttySourceMeta">${esc(taskId)}</span>
+          </div>
+          <div class="tty-actions">
+            <button id="ttyAutoBtn" class="${ttyAutoScroll ? "btn-primary" : ""}">자동스크롤</button>
+            <button id="ttyClearBtn">지우기</button>
+            <button id="ttyReconnectBtn">재연결</button>
+          </div>
+        </div>
+        <div id="ttyScreen" class="tty-screen" role="log" aria-live="polite"></div>
+      </div>
+    `;
+    $("ttyAutoBtn").onclick = () => {
+      ttyAutoScroll = !ttyAutoScroll;
+      $("ttyAutoBtn").classList.toggle("btn-primary", ttyAutoScroll);
+      const sc = $("ttyScreen");
+      if (ttyAutoScroll && sc) sc.scrollTop = sc.scrollHeight;
+    };
+    $("ttyClearBtn").onclick = () => {
+      const sc = $("ttyScreen");
+      if (sc) sc.innerHTML = "";
+      ttyLineCount = 0;
+    };
+    $("ttyReconnectBtn").onclick = () => startTTYStream(taskId);
+
+    const ctrl = new AbortController();
+    ttyAbort = ctrl;
+    try {
+      const res = await fetch("/v4/tty/" + encodeURIComponent(taskId) + "/stream", {
+        headers: authHeaders(),
+        signal: ctrl.signal
+      });
+      if (!res.ok) {
+        setTTYBadge("오류 " + res.status, "b-failed");
+        appendTTYLine(`\x1b[1;31m[TTY 연결 실패] HTTP ${res.status}\x1b[0m`);
+        return;
+      }
+      setTTYBadge("LIVE", "b-working");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf("\n\n")) !== -1) {
+          const frame = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          handleTTYFrame(frame);
+        }
+      }
+      if (ttyAbort === ctrl && $("ttyStatusBadge")?.textContent === "LIVE") {
+        setTTYBadge("종료", "b-idle");
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      setTTYBadge("끊김", "b-failed");
+      appendTTYLine(`\x1b[1;31m[스트림 중단] ${err?.message || err}\x1b[0m`);
+    }
+  }
+
+  function handleTTYFrame(frame) {
+    let ev = "message";
+    let data = "";
+    for (const line of frame.split("\n")) {
+      if (line.startsWith("event:")) ev = line.slice(6).trim();
+      else if (line.startsWith("data:")) data += (data ? "\n" : "") + line.slice(5).trim();
+    }
+    if (!data) return;
+    let obj;
+    try { obj = JSON.parse(data); } catch { return; }
+    if (ev === "meta") {
+      const src = obj.source || "board";
+      const file = obj.file ? ` · ${obj.file}` : "";
+      if ($("ttySourceMeta")) $("ttySourceMeta").textContent = `${src}${file}`;
+      if (obj.state && obj.state !== "working" && obj.state !== "submitted") {
+        setTTYBadge(stateLabel(obj.state), badgeClass(obj.state));
+      }
+    } else if (ev === "line" && typeof obj.text === "string") {
+      appendTTYLine(obj.text);
+    } else if (ev === "status" && obj.state) {
+      setTTYBadge(stateLabel(obj.state), badgeClass(obj.state));
+    } else if (ev === "done") {
+      setTTYBadge(stateLabel(obj.state || "completed"), badgeClass(obj.state || "completed"));
+    }
+  }
+
+  function renderInspector() {
+    const box = $("detailBox");
+    if (activeTab !== "tty") stopTTYStream();
+    if (activeTab === "agents") {
+      const agents = snapshot?.agents || [];
+      $("detailTitle").textContent = `에이전트 ${agents.length}종`;
+      box.innerHTML = agents.map((a) => `
+        <div class="sec-card" style="cursor:${a.current_task_id ? "pointer" : "default"};" ${a.current_task_id ? `data-pick="${esc(a.current_task_id)}"` : ""}>
+          <div class="w-top">
+            <span class="w-agent"><span class="dot ${dotClass(a.state)}"></span>${esc(a.id)} (${esc(a.name || a.family || "-")})</span>
+            <span class="badge ${badgeClass(a.state)}">${esc(stateLabel(a.state || a.availability))}</span>
+          </div>
+          <div class="mono muted">역할: ${esc(a.role || "-")}</div>
+          <div class="mono muted">가용성: ${esc(a.availability || "-")} · 지휘가능: ${a.coordinator_capable ? "예" : "아니오"}</div>
+          ${a.current_task_id ? `<div class="mono" style="color:var(--cyan);">현재 태스크: ${esc(a.current_task_id)}</div>` : ""}
+        </div>
+      `).join("") || `<div class="muted">등록된 에이전트 없음</div>`;
+      bindInspectorActions();
+      return;
+    }
+
+    const baseTask = (snapshot?.tasks || []).find((t) => t.task_id === selectedTaskId);
+    const det = selectedDetail || (selectedTaskId ? taskDetailCache[selectedTaskId] : null);
+    if (!baseTask && !det) {
+      $("detailTitle").textContent = "-";
+      box.innerHTML = `<div class="muted" style="padding:20px;text-align:center;">좌측 목록 또는 캔버스에서 서브워커 선택</div>`;
+      return;
+    }
+
+    const t = det || baseTask;
+    const job = t.job || {};
+    const state = t.state || baseTask?.state || "";
+    const msgs = t.messages || [];
+    $("detailTitle").textContent = `${t.assignee || "-"} · ${selectedTaskId}`;
+
+    if (activeTab === "tty") {
+      if (ttyTaskId !== selectedTaskId || !$("ttyScreen")) {
+        startTTYStream(selectedTaskId);
+      }
+      return;
+    }
+
+    if (activeTab === "messages") {
+      box.innerHTML = msgs.map((m) => `
+        <div class="msg-item">
+          <div class="msg-head">
+            <span>${esc(m.from_agent || m.from || "-")} → ${esc(m.to_agent || m.to || "-")} [${esc(m.intent || "msg")}]</span>
+            <span>${esc(shortTime(m.created_at))}</span>
+          </div>
+          <pre>${esc(m.content || m.body || "")}</pre>
+        </div>
+      `).join("") || `<div class="muted" style="padding:16px;text-align:center;">기록된 메시지 없음</div>`;
+      return;
+    }
+
+    if (activeTab === "raw") {
+      box.innerHTML = `<pre style="max-height:none;">${esc(JSON.stringify(t, null, 2))}</pre>`;
+      return;
+    }
+
+    // Overview Tab: Goal + Running Progress + Result + Failure Diagnosis
+    const goal = extractGoal(t, baseTask);
+    const failures = extractFailureReasons(t);
+    const resultText = extractCompletionResult(t);
+    const dur = state === "working"
+      ? fmtDur(Date.now() - toMs(t.created_at))
+      : fmtDur(toMs(t.updated_at) - toMs(t.created_at));
+    const syncMsgs = msgs.filter((m) => m.intent === "sync");
+    const latestSync = syncMsgs.length ? (syncMsgs[syncMsgs.length - 1].content || "") : "";
+
+    box.innerHTML = `
+      <div class="w-top">
+        <span class="w-agent" style="font-size:13px;"><span class="dot ${dotClass(state)}"></span>${esc(t.assignee || "worker")}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="openTtyBtn" style="padding:2px 8px;font-size:10.5px;">TTY</button>
+          <span class="badge ${badgeClass(state)}">${esc(stateLabel(state))}</span>
+          ${(state === "working" || state === "submitted") ? `<button id="cancelOneBtn" class="btn-danger" style="padding:2px 8px;font-size:10.5px;">중단</button>` : ""}
+          ${(state === "failed" || state === "input-required" || state === "canceled") ? `<button id="retryOneBtn" class="btn-primary" style="padding:2px 8px;font-size:10.5px;">재실행</button>` : ""}
+        </div>
+      </div>
+
+      <div class="kv-grid">
+        <div class="kv-box"><div class="kv-k">세션 / 모델</div><div class="kv-v">${esc(job.session_name || t.session_ref || "-")}${job.model ? " · " + esc(job.model) : ""}</div></div>
+        <div class="kv-box"><div class="kv-k">소요 · 시도</div><div class="kv-v">${esc(dur)} · ${esc(job.attempts ?? 1)}/${esc(job.max_attempts ?? "-")}</div></div>
+        <div class="kv-box"><div class="kv-k">단계 (Phase)</div><div class="kv-v">${esc(job.phase || state)}</div></div>
+        <div class="kv-box"><div class="kv-k">샌드박스 / 판정</div><div class="kv-v">${esc(job.sandbox || "-")} · ${esc(job.verdict || "-")}</div></div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-lbl"><span>목표 (GOAL)</span><span class="mono">${esc(shortTime(t.created_at))}</span></div>
+        <div style="font-weight:700;color:var(--text);">${esc(goal)}</div>
+        ${job.prompt ? `<details><summary class="muted" style="cursor:pointer;">전체 지시 프롬프트 펼치기</summary><pre style="margin-top:6px;">${esc(job.prompt)}</pre></details>` : ""}
+      </div>
+
+      ${renderVerticalPlan(t, baseTask)}
+
+      ${failures.length ? `
+      <div id="failureDiagCard" class="sec-card sec-fail">
+        <div class="sec-lbl"><span>실패 원인 진단</span><span>${failures.length}건</span></div>
+        ${failures.map((f) => `
+          <div>
+            <div class="mono" style="color:#fda4af;margin-bottom:3px;">${esc(f.label)}</div>
+            <pre>${esc(f.text)}</pre>
+          </div>
+        `).join("")}
+      </div>` : ""}
+
+      ${state === "working" ? `
+      <div class="sec-card sec-work">
+        <div class="sec-lbl"><span>현재 실행 진행 (실시간 세션 스트림)</span><span class="mono">${esc(shortTime(t.updated_at))}</span></div>
+        <pre>${esc((t.live_stream && t.live_stream.length) ? t.live_stream.join("\n") : (t.live_action || latestSync || job.progress || "실행 중 · 최신 세션 활동 대기"))}</pre>
+      </div>` : ""}
+
+      <div class="sec-card ${state === "completed" ? "sec-ok" : ""}">
+        <div class="sec-lbl"><span>실행 결과 · 보고</span><span>${state === "completed" ? "완료" : esc(stateLabel(state))}</span></div>
+        ${resultText ? `<pre>${esc(resultText)}</pre>` : `<div class="muted">기록된 완료 보고 없음</div>`}
+        ${(t.artifacts && t.artifacts.length) ? `<div class="mono muted">산출물: ${esc(JSON.stringify(t.artifacts))}</div>` : ""}
+      </div>
+    `;
+    bindInspectorActions();
+  }
+
+  function bindInspectorActions() {
+    const openTty = $("openTtyBtn");
+    if (openTty) {
+      openTty.onclick = () => setTab("tty");
+    }
+    const retryOne = $("retryOneBtn");
+    if (retryOne) {
+      retryOne.onclick = () => openConfirm(
+        "태스크 재실행",
+        `선택한 태스크(${selectedTaskId})를 다시 깨워 재실행할까요?`,
+        async () => {
+          const res = await fetch("/v4/tasks/" + encodeURIComponent(selectedTaskId) + "/retry", {
+            method: "POST",
+            headers: authHeaders()
+          });
+          if (!res.ok) {
+            const txt = await res.text();
+            showError("재실행 실패: " + txt);
+            return;
+          }
+          await refresh();
+          setTab("tty");
+        }
+      );
+    }
+    const cancelOne = $("cancelOneBtn");
+    if (cancelOne) {
+      cancelOne.onclick = () => openConfirm(
+        "태스크 중단",
+        `선택한 태스크(${selectedTaskId})를 중단(canceled) 상태로 전환할까요?`,
+        async () => {
+          await fetch("/a2a", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders() },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tasks/cancel", params: { task_id: selectedTaskId } })
+          });
+          refresh();
+        }
+      );
+    }
+    document.querySelectorAll("#detailBox [data-pick]").forEach((el) => {
+      el.onclick = () => selectTask(el.getAttribute("data-pick"), "overview");
+    });
+  }
+
+  async function selectTask(taskId, switchTab) {
+    if (!taskId) return;
+    selectedTaskId = taskId;
+    if (switchTab) setTab(switchTab);
+    selectedDetail = taskDetailCache[taskId] || null;
+    render();
+    try {
+      selectedDetail = await fetchTaskDetail(taskId);
+      render();
+    } catch (e) {
+      showError("태스크 상세 조회 실패: " + e.message);
+    }
+  }
+
+  function setFilter(f) {
+    activeFilter = f;
+    document.querySelectorAll("#filterBar .f-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-filter") === f);
+    });
+    render();
+  }
+
+  function setTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll(".insp-tab").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+    });
+    renderInspector();
+  }
+
+  function bindClicks() {
+    document.querySelectorAll("[data-id]").forEach((el) => {
+      el.onclick = () => selectTask(el.getAttribute("data-id"));
+    });
+    document.querySelectorAll("[data-pick]").forEach((el) => {
+      el.onclick = () => selectTask(el.getAttribute("data-pick"), "overview");
+    });
+    document.querySelectorAll("[data-set-filter]").forEach((el) => {
+      el.onclick = () => setFilter(el.getAttribute("data-set-filter"));
+    });
+    document.querySelectorAll("[data-run]").forEach((el) => {
+      el.onclick = () => selectRun(el.getAttribute("data-run"));
+    });
+  }
+
+  function openDrawer(open) {
+    $("jobsDrawer").classList.toggle("open", open);
+    $("drawerBackdrop").classList.toggle("open", open);
+  }
+  async function selectRun(runId) {
+    selectedRunId = runId || "__all__";
+    selectedTaskId = "";
+    openDrawer(false);
+    await refresh();
+  }
+
+  document.querySelectorAll("#filterBar .f-btn").forEach((b) => {
+    b.onclick = () => setFilter(b.getAttribute("data-filter"));
+  });
+  document.querySelectorAll(".insp-tab").forEach((b) => {
+    b.onclick = () => setTab(b.getAttribute("data-tab"));
+  });
+
+  $("abortAllBtn").onclick = () => {
+    const active = (snapshot?.tasks || []).filter((t) => t.state === "working" || t.state === "submitted");
+    if (!active.length) {
+      showError("중단할 활성 태스크 없음");
+      return;
+    }
+    openConfirm(
+      "활성 태스크 전체 중단",
+      `현재 진행·대기 중인 태스크 ${active.length}건을 모두 중단할까요?`,
+      async () => {
+        await Promise.all(active.map((t) => fetch("/a2a", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tasks/cancel", params: { task_id: t.task_id } })
+        })));
+        refresh();
+      }
+    );
+  };
+
+  window.addEventListener("resize", drawWires);
+  $("refreshBtn").onclick = refresh;
+  function resetTimer() {
+    if (timer) clearInterval(timer);
+    timer = $("autoToggle").checked ? setInterval(refresh, 2000) : null;
+  }
+  $("autoToggle").onchange = resetTimer;
+  $("showMsgTasksToggle").onchange = refresh;
+  $("jobsDrawerBtn").onclick = () => openDrawer(!$("jobsDrawer").classList.contains("open"));
+  $("currentJobPill").onclick = () => openDrawer(true);
+  $("closeDrawerBtn").onclick = () => openDrawer(false);
+  $("drawerBackdrop").onclick = () => openDrawer(false);
+
+  refresh();
+  resetTimer();
+  setInterval(() => {
+    document.querySelectorAll(".elapsed-lbl[data-state='working']").forEach((el) => {
+      const s = toMs(el.getAttribute("data-created"));
+      if (s) el.textContent = fmtDur(Date.now() - s);
+    });
+  }, 1000);
+})();
+</script>
+</body>
+</html>

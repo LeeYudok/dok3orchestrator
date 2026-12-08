@@ -91,13 +91,35 @@ func TestMonitorCancellationChecksCurrentTaskState(t *testing.T) {
 	}
 }
 
-func TestV1MonitorAssetsAndRemovedV4Route(t *testing.T) {
+func TestV1MonitorAssetsAndV4Route(t *testing.T) {
 	handler := withPublicUI(NewMux(&dispatch.Dispatcher{}))
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(method, "/v4/ui", nil))
-		if rec.Code != http.StatusNotFound || rec.Header().Get("Location") != "" {
-			t.Fatalf("%s removed monitor route = %d, location %q", method, rec.Code, rec.Header().Get("Location"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s /v4/ui status = %d, want 200", method, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
+			t.Fatalf("%s /v4/ui Content-Type = %q, want text/html", method, ct)
+		}
+		if method == http.MethodGet {
+			v4 := rec.Body.String()
+			for _, marker := range []string{`id="jobsDrawerBtn"`, `id="jobsDrawer"`, `id="goalStrip"`, `id="subworkerInspector"`, `id="confirmDialog"`, `extractFailureReasons`, `extractGoal`, `renderVerticalPlan`, `verticalPlanCard`, `c-live`, `data-tab="tty"`, `startTTYStream`, `ansiToHtml`} {
+				if !strings.Contains(v4, marker) {
+					t.Fatalf("GET /v4/ui missing v4 feature %q", marker)
+				}
+			}
+			for name, pattern := range map[string]string{
+				"emoji":        `[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]`,
+				"external URL": `(?i)https?://`,
+			} {
+				if regexp.MustCompile(pattern).Match(uiV4HTML) {
+					t.Errorf("v4 HTML contains forbidden %s", name)
+				}
+			}
+			if strings.Contains(v4, "confirm(") || strings.Contains(v4, "alert(") {
+				t.Error("v4 HTML contains a native confirm/alert prompt")
+			}
 		}
 	}
 

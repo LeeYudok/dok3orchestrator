@@ -21,6 +21,9 @@ var uiV2HTML []byte
 //go:embed ui_v3.html
 var uiV3HTML []byte
 
+//go:embed ui_v4.html
+var uiV4HTML []byte
+
 //go:embed ui_monitor.html
 var uiMonitorTemplate []byte
 
@@ -83,7 +86,11 @@ func serveUIV3(w http.ResponseWriter, r *http.Request) {
 	serveHTML(w, r, uiV3HTML)
 }
 
-// withPublicUI 는 GET/HEAD /, /ui, /v1/ui~ /v3/ui 경로에 토큰 없이 정적 대시보드 HTML 을 제공한다.
+func serveUIV4(w http.ResponseWriter, r *http.Request) {
+	serveHTML(w, r, uiV4HTML)
+}
+
+// withPublicUI 는 GET/HEAD /, /ui, /v1/ui~ /v4/ui 경로에 토큰 없이 정적 대시보드 HTML 을 제공한다.
 // 보드 데이터(/monitor/snapshot, /a2a)는 여전히 RequireToken 뒤에서 보호된다.
 func withPublicUI(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +104,9 @@ func withPublicUI(next http.Handler) http.Handler {
 				return
 			case "/v3/ui":
 				serveUIV3(w, r)
+				return
+			case "/v4/ui":
+				serveUIV4(w, r)
 				return
 			}
 		}

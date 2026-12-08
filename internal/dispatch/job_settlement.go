@@ -154,6 +154,9 @@ func (d *Dispatcher) finishSettlement(r *jobRun, res jobTurn, s *board.JobSettle
 	return d.finishExhausted(r, res, s.State, s.Reason+"\n"+note)
 }
 
+// wakeupBackoff 는 failed/input-required 태스크를 자동 기상하기 전 대기 시간이다. 테스트에서 줄인다.
+var wakeupBackoff = func(wakeup int) time.Duration { return time.Duration(wakeup) * 15 * time.Second }
+
 func (d *Dispatcher) finishExhausted(r *jobRun, res jobTurn, state, reason string) turnOutcome {
 	if res.SessionID == "" {
 		res.SessionID = r.t.sid
@@ -171,6 +174,10 @@ func (d *Dispatcher) finishExhausted(r *jobRun, res jobTurn, state, reason strin
 		j.LastError = reason
 		if state == "input-required" {
 			j.Phase = board.JobInterrupted
+		}
+		if (state == "failed" || state == "input-required") &&
+			j.Resume == board.ResumeSession && j.MaxWakeups > 0 && j.Wakeups < j.MaxWakeups {
+			j.NotBefore = float64(time.Now().Add(wakeupBackoff(j.Wakeups+1)).UnixNano()) / 1e9
 		}
 	})
 	if err == nil && state == "failed" {

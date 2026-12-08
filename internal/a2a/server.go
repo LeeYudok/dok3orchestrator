@@ -113,6 +113,9 @@ func NewMux(d *dispatch.Dispatcher) *http.ServeMux {
 	mux.HandleFunc("GET /v1/ui", serveUI)
 	mux.HandleFunc("GET /v2/ui", serveUIV2)
 	mux.HandleFunc("GET /v3/ui", serveUIV3)
+	mux.HandleFunc("GET /v4/ui", serveUIV4)
+	mux.HandleFunc("GET /v4/tty/{task_id}/stream", handleTTYStream(d))
+	mux.HandleFunc("POST /v4/tasks/{task_id}/retry", handleTaskRetry(d))
 	mux.HandleFunc("GET /.well-known/agent.json", handleCards)
 	mux.HandleFunc("GET /agents", handleCards)
 	handleModels := func(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +190,9 @@ func handlePost(d *dispatch.Dispatcher, w http.ResponseWriter, r *http.Request) 
 		status := dispatchErrorStatus(err, http.StatusBadRequest)
 		writeJSON(w, status, map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": err.Error()})
 		return
+	}
+	if toolName == "a2a_task_status" {
+		res = enrichTaskLiveSession(res)
 	}
 	if (toolName == "a2a_task_status" || toolName == "a2a_task_queue" || toolName == "a2a_group_status") && actor == "" {
 		res = hideWorktreePaths(res)

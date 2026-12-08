@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/LeeYudok/dok3orchestrator/internal/datadir"
@@ -64,6 +65,9 @@ type Task struct {
 	Title          string          `json:"title"`
 	State          string          `json:"state"`
 	SessionRef     string          `json:"session_ref"`
+	Plan           []PlanStep      `json:"plan,omitempty"`
+	LiveAction     string          `json:"live_action,omitempty"`
+	LiveStream     []string        `json:"live_stream,omitempty"`
 	Artifacts      []Artifact      `json:"artifacts"`
 	Messages       []Message       `json:"messages,omitempty"`
 	CreatedAt      float64         `json:"created_at"`
@@ -132,6 +136,20 @@ func New(path string) *Board {
 	return &Board{path: path}
 }
 
+// TTYLogDir 는 워커 실시간 출력 로그(.tty/.log) 저장 폴더를 반환한다.
+func (b *Board) TTYLogDir() string {
+	if env := strings.TrimSpace(os.Getenv("DOK3_TTY_LOG_DIR")); env != "" {
+		return env
+	}
+	if b != nil && b.path != "" {
+		return filepath.Join(filepath.Dir(b.path), "tty")
+	}
+	if dir, err := datadir.Dir(); err == nil && dir != "" {
+		return filepath.Join(dir, "tty")
+	}
+	return ""
+}
+
 func upsertTaskInState(st *boardState, creator, assignee, title, state, taskID, sessionRef string, now float64) (Task, error) {
 	var err error
 	if taskID == "" {
@@ -167,6 +185,7 @@ func upsertTaskInState(st *boardState, creator, assignee, title, state, taskID, 
 	created := Task{
 		TaskID: taskID, Creator: creator, Assignee: assignee,
 		Title: truncateRunes(title, 60), State: state, SessionRef: sessionRef,
+		Plan:      BuildInitialPlan("", title, now),
 		Artifacts: []Artifact{}, CreatedAt: now, UpdatedAt: now,
 	}
 	st.Tasks = append(st.Tasks, created)
@@ -294,6 +313,19 @@ func addMessageReply(st *boardState, from, to, content, intent, taskID, state, s
 	}
 	annotateMessage(st, &msg, mode)
 	st.Messages = append(st.Messages, msg)
+	if intent == "sync" && strings.TrimSpace(content) != "" {
+		summary := firstLineSummary(content, 140)
+		// 같은 task_id 가 아닌 에이전트 단독 sync 메시지도 해당 워커의 활성 working 태스크에 실시간 활동으로 반영
+		for idx := len(st.Tasks) - 1; idx >= 0; idx-- {
+			if st.Tasks[idx].TaskID == task.TaskID || (st.Tasks[idx].Assignee == from && st.Tasks[idx].State == "working") {
+				st.Tasks[idx].LiveAction = summary
+				st.Tasks[idx].UpdatedAt = now
+				if st.Tasks[idx].Assignee == from && st.Tasks[idx].State == "working" {
+					break
+				}
+			}
+		}
+	}
 	syncAssignmentOnMessage(st, msg)
 	return msg, nil
 }

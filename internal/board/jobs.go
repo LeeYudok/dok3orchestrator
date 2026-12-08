@@ -63,6 +63,8 @@ type TaskJob struct {
 	Verdict         string          `json:"verdict,omitempty"`         // 마지막 판정 결과 "<판정자>: DONE|CONTINUE: …"
 	NotBefore       float64         `json:"not_before,omitempty"`      // 이 시각(Unix 초) 전에는 복구가 넘겨받지 않는다(#82)
 	QuotaWaits      int             `json:"quota_waits,omitempty"`     // 사용량 한도로 보류한 횟수. 상한을 넘으면 사람 확인으로 넘긴다(#82)
+	Wakeups         int             `json:"wakeups,omitempty"`         // failed/input-required 이후 자동 기상해 재실행한 횟수
+	MaxWakeups      int             `json:"max_wakeups,omitempty"`     // 자동 기상 상한(0이면 자동 기상 비활성)
 	FreshResume     bool            `json:"fresh_resume,omitempty"`    // 세션 없이 보류해 재개 때 원래 요청으로 새로 시작한다(#82)
 	Verified        bool            `json:"verified,omitempty"`        // verify 명령이 통과해 끝났을 때만 true
 	Fallback        []string        `json:"fallback,omitempty"`        // 남은 대체 에이전트(#68)
@@ -100,6 +102,9 @@ func (b *Board) UpdateTaskJob(taskID string, create *TaskJob, fn func(*Task) err
 			}
 			job := *create
 			t.Job = &job
+			if plan := BuildInitialPlan(job.Prompt, t.Title, nowSeconds()); len(plan) > 0 {
+				t.Plan = plan
+			}
 		}
 		if fn != nil {
 			if err := fn(t); err != nil {
@@ -159,8 +164,8 @@ func ownedOpen(t *Task, runner string) error {
 	return nil
 }
 
-// ClaimOrphanJobs 는 실행 프로세스를 잃은 working 작업을 runner 로 넘겨받고 넘겨받은 목록을 반환한다.
-// orphan 이 true 를 돌려준 작업만 넘겨받는다. 여러 서버가 동시에 시작해도 한 작업은 한 서버만 받는다.
+// ClaimOrphanJobs 는 실행 프로세스를 잃은 working 작업과 자동 기상 대상(failed·input-required) 작업을
+// runner 로 넘겨받고 넘겨받은 목록을 반환한다. 여러 서버가 동시에 시작해도 한 작업은 한 서버만 받는다.
 func (b *Board) ClaimOrphanJobs(runner string, pid int, orphan func(Task) bool) ([]Task, error) {
 	var claimed []Task
 	err := b.withLock(func() error {
@@ -170,8 +175,27 @@ func (b *Board) ClaimOrphanJobs(runner string, pid int, orphan func(Task) bool) 
 		}
 		for i := range st.Tasks {
 			t := &st.Tasks[i]
-			if t.Job == nil || t.State != "working" || !orphan(*t) {
+			if t.Job == nil {
 				continue
+			}
+			autoWakeup := (t.State == "failed" || t.State == "input-required") &&
+				t.Job.Resume == ResumeSession &&
+				t.Job.MaxWakeups > 0 &&
+				t.Job.Wakeups < t.Job.MaxWakeups
+			if t.State != "working" && !autoWakeup {
+				continue
+			}
+			if !orphan(*t) {
+				continue
+			}
+			if autoWakeup {
+				t.State = "working"
+				t.Job.Phase = JobReconnecting
+				t.Job.Attempts = 0
+				t.Job.VerifyRuns = 0
+				t.Job.NotBefore = 0
+				t.Job.Wakeups++
+				t.Job.FreshResume = t.SessionRef == ""
 			}
 			t.Job.Runner, t.Job.RunnerPID = runner, pid
 			t.UpdatedAt = nowSeconds()
@@ -183,6 +207,40 @@ func (b *Board) ClaimOrphanJobs(runner string, pid int, orphan func(Task) bool) 
 		return b.save(st)
 	})
 	return claimed, err
+}
+
+// ReopenTaskForRetry 는 failed·input-required·canceled 태스크를 수동 재실행(working) 상태로 되살린다.
+func (b *Board) ReopenTaskForRetry(taskID, runner string, pid int) (Task, error) {
+	var out Task
+	err := b.withLock(func() error {
+		st, err := b.load()
+		if err != nil {
+			return err
+		}
+		i := findTask(st.Tasks, taskID)
+		if i < 0 {
+			return fmt.Errorf("%s: %w", taskID, ErrTaskNotFound)
+		}
+		t := &st.Tasks[i]
+		if t.Job == nil {
+			return fmt.Errorf("%s: %w", taskID, ErrNoJob)
+		}
+		if t.State != "failed" && t.State != "input-required" && t.State != "canceled" {
+			return fmt.Errorf("%s: 현재 상태(%s)에서는 재실행할 수 없음", taskID, t.State)
+		}
+		t.State = "working"
+		t.Job.Resume = ResumeSession
+		t.Job.Phase = JobReconnecting
+		t.Job.Attempts = 0
+		t.Job.VerifyRuns = 0
+		t.Job.NotBefore = 0
+		t.Job.FreshResume = t.SessionRef == ""
+		t.Job.Runner, t.Job.RunnerPID = runner, pid
+		t.UpdatedAt = nowSeconds()
+		out = attachMessages(*t, st.Messages)
+		return b.save(st)
+	})
+	return out, err
 }
 
 // ReapStaleTasksWithoutJob 은 작업 명세(Job)가 없는 stale working 태스크를 input-required 로 전이하고
